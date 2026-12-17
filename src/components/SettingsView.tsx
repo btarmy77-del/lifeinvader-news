@@ -268,7 +268,13 @@ export function SettingsView({
                 <div className="flex items-center gap-2">
                   <span className="font-mono-code text-emerald-300">
                     {settings.hasGeminiKey
-                      ? `Configured (${settings.maskedGeminiKey})`
+                      ? `Configured (${settings.maskedGeminiKey}) · ${
+                          settings.geminiKeySource === 'env'
+                            ? 'Env (Persistent)'
+                            : settings.databaseBackend === 'postgres'
+                            ? 'Postgres (Persistent)'
+                            : 'Local SQLite'
+                        }`
                       : 'Not set'}
                   </span>
                   {settings.hasGeminiKey && (
@@ -485,6 +491,16 @@ export function SettingsView({
               <Database className="w-5 h-5 text-emerald-400" />
               Database & Media Storage Status
             </h2>
+            {settings.databaseBackend === 'sqlite' && (
+              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/35 text-[11px] text-amber-200">
+                <strong>Important for Render Free Tier:</strong> Local SQLite
+                resets whenever the container restarts or sleeps. To keep API
+                keys permanently across restarts, add{' '}
+                <code className="font-mono-code">GEMINI_API_KEY</code> in{' '}
+                <strong>Render Dashboard → Environment</strong> (or connect a
+                PostgreSQL <code className="font-mono-code">DATABASE_URL</code>).
+              </div>
+            )}
             <div className="grid grid-cols-2 gap-3 text-xs">
               <div className="p-3 rounded-xl bg-[#060914] border border-slate-800">
                 <div className="text-slate-400">Active Database</div>

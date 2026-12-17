@@ -99,6 +99,9 @@ export interface AppSettings {
   maskedGeminiKey: string | null;
   maskedOpenAIKey: string | null;
   maskedCustomKey: string | null;
+  geminiKeySource: 'env' | 'database' | null;
+  openaiKeySource: 'env' | 'database' | null;
+  customKeySource: 'env' | 'database' | null;
   databaseBackend: 'sqlite' | 'postgres';
   storageBackend: 'local' | 'supabase';
 }

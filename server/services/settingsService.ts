@@ -35,7 +35,24 @@ async function getSettingsMap(): Promise<Map<string, string>> {
 
 export async function getResolvedAISecrets(): Promise<ResolvedAISecrets> {
   const map = await getSettingsMap();
-  const provider = ((map.get('aiProvider') || envConfig.aiProvider) as AIProvider) || 'gemini';
+  const dbGemini = decryptSecret(map.get('encryptedGeminiKey') || '');
+  const dbOpenai = decryptSecret(map.get('encryptedOpenAIKey') || '');
+  const dbCustom = decryptSecret(map.get('encryptedCustomKey') || '');
+
+  const geminiApiKey = dbGemini || envConfig.geminiApiKey;
+  const openaiApiKey = dbOpenai || envConfig.openaiApiKey;
+  const customApiKey = dbCustom || envConfig.openaiApiKey;
+
+  const storedProvider =
+    ((map.get('aiProvider') || envConfig.aiProvider) as AIProvider) || 'gemini';
+  let provider = storedProvider;
+  if (provider === 'openai' && !openaiApiKey && geminiApiKey) {
+    provider = 'gemini';
+  } else if (provider === 'gemini' && !geminiApiKey && openaiApiKey) {
+    provider = 'openai';
+  }
+  const providerAutoSwitched = provider !== storedProvider;
+
   const defaultModel =
     provider === 'openai'
       ? envConfig.openaiModel
@@ -43,27 +60,28 @@ export async function getResolvedAISecrets(): Promise<ResolvedAISecrets> {
       ? envConfig.geminiModel
       : 'gpt-4o';
 
-  const dbGemini = decryptSecret(map.get('encryptedGeminiKey') || '');
-  const dbOpenai = decryptSecret(map.get('encryptedOpenAIKey') || '');
-  const dbCustom = decryptSecret(map.get('encryptedCustomKey') || '');
-
   return {
     provider,
-    model: map.get('aiModel') || defaultModel,
+    model: providerAutoSwitched
+      ? defaultModel
+      : map.get('aiModel') || defaultModel,
     baseUrl: map.get('aiBaseUrl') ?? envConfig.aiBaseUrl,
     temperature: Math.min(1, Math.max(0, Number(map.get('aiTemperature') || 0.4))),
     imageDetail:
       ((map.get('aiImageDetail') || 'high') as 'high' | 'low' | 'auto'),
     styleInstructions: map.get('aiStyleInstructions') || '',
-    geminiApiKey: dbGemini || envConfig.geminiApiKey,
-    openaiApiKey: dbOpenai || envConfig.openaiApiKey,
-    customApiKey: dbCustom || envConfig.openaiApiKey,
+    geminiApiKey,
+    openaiApiKey,
+    customApiKey,
   };
 }
 
 export async function getPublicSettings(): Promise<AppSettings> {
   const map = await getSettingsMap();
   const secrets = await getResolvedAISecrets();
+  const dbGemini = decryptSecret(map.get('encryptedGeminiKey') || '');
+  const dbOpenai = decryptSecret(map.get('encryptedOpenAIKey') || '');
+  const dbCustom = decryptSecret(map.get('encryptedCustomKey') || '');
 
   return {
     defaultReporter: map.get('defaultReporter') || DEFAULT_REPORTER,
@@ -91,6 +109,17 @@ export async function getPublicSettings(): Promise<AppSettings> {
     maskedGeminiKey: maskApiKey(secrets.geminiApiKey),
     maskedOpenAIKey: maskApiKey(secrets.openaiApiKey),
     maskedCustomKey: maskApiKey(secrets.customApiKey),
+    geminiKeySource: envConfig.geminiApiKey
+      ? 'env'
+      : dbGemini
+      ? 'database'
+      : null,
+    openaiKeySource: envConfig.openaiApiKey
+      ? 'env'
+      : dbOpenai
+      ? 'database'
+      : null,
+    customKeySource: dbCustom ? 'database' : null,
     databaseBackend: db.backend,
     storageBackend:
       envConfig.supabaseUrl && envConfig.supabaseServiceRoleKey
@@ -109,6 +138,9 @@ export async function updateSettings(
       | 'maskedGeminiKey'
       | 'maskedOpenAIKey'
       | 'maskedCustomKey'
+      | 'geminiKeySource'
+      | 'openaiKeySource'
+      | 'customKeySource'
       | 'databaseBackend'
       | 'storageBackend'
     >

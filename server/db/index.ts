@@ -174,6 +174,17 @@ class DatabaseClient {
 
     // Seed default settings if absent
     const now = new Date().toISOString();
+    const effectiveEnvProvider =
+      envConfig.aiProvider === 'openai' &&
+      !envConfig.openaiApiKey &&
+      envConfig.geminiApiKey
+        ? 'gemini'
+        : envConfig.aiProvider === 'gemini' &&
+          !envConfig.geminiApiKey &&
+          envConfig.openaiApiKey
+        ? 'openai'
+        : envConfig.aiProvider;
+
     const defaults: Record<string, string> = {
       defaultReporter: DEFAULT_REPORTER,
       minCharacters: String(DEFAULT_MIN_CHARS),
@@ -184,9 +195,9 @@ class DatabaseClient {
       radioIntroTemplate: DEFAULT_RADIO_INTRO,
       radioCreditTemplate: DEFAULT_RADIO_CREDIT_TEMPLATE,
       radioClosingTemplate: DEFAULT_RADIO_CLOSING,
-      aiProvider: envConfig.aiProvider,
+      aiProvider: effectiveEnvProvider,
       aiModel:
-        envConfig.aiProvider === 'openai'
+        effectiveEnvProvider === 'openai'
           ? envConfig.openaiModel
           : envConfig.geminiModel,
       aiBaseUrl: envConfig.aiBaseUrl,
