@@ -61,6 +61,85 @@ function extractJsonObject(raw: string): unknown {
   }
 }
 
+export async function callGeminiGenerateContent(params: {
+  apiKey: string;
+  model: string;
+  systemPrompt: string;
+  userPrompt: string;
+  temperature: number;
+  images?: ImageInput[];
+  jsonMode?: boolean;
+}): Promise<string> {
+  const parts: Array<Record<string, unknown>> = [{ text: params.userPrompt }];
+  for (const img of params.images || []) {
+    parts.push({
+      inlineData: {
+        mimeType: img.mimeType,
+        data: img.buffer.toString('base64'),
+      },
+    });
+  }
+
+  const generationConfig: Record<string, unknown> = {
+    temperature: params.temperature,
+  };
+  if (params.jsonMode) {
+    generationConfig.responseMimeType = 'application/json';
+  }
+
+  const body = JSON.stringify({
+    systemInstruction: { parts: [{ text: params.systemPrompt }] },
+    contents: [{ role: 'user', parts }],
+    generationConfig,
+  });
+
+  const encodedModel = encodeURIComponent(params.model);
+  const endpoints = params.apiKey.startsWith('AQ.')
+    ? [
+        `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodedModel}:generateContent`,
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodedModel}:generateContent`,
+      ]
+    : [
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodedModel}:generateContent`,
+      ];
+
+  let lastError = 'Gemini API request failed.';
+  for (const url of endpoints) {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': params.apiKey,
+      },
+      body,
+    });
+
+    const data = (await res.json().catch(() => ({}))) as {
+      error?: { message?: string };
+      candidates?: Array<{
+        content?: { parts?: Array<{ text?: string }> };
+      }>;
+    };
+
+    if (res.ok) {
+      const text = data.candidates?.[0]?.content?.parts
+        ?.map((p) => p.text || '')
+        .join('')
+        .trim();
+      if (!text) {
+        throw new Error('Gemini returned an empty response.');
+      }
+      return text;
+    }
+
+    lastError = `Gemini API error (${res.status}): ${
+      data.error?.message || res.statusText
+    }`;
+  }
+
+  throw new Error(lastError);
+}
+
 async function callAIModel(params: {
   systemPrompt: string;
   userPrompt: string;
@@ -78,52 +157,15 @@ async function callAIModel(params: {
   const temperature = params.temperatureOverride ?? secrets.temperature;
 
   if (secrets.provider === 'gemini') {
-    const model = secrets.model || 'gemini-2.5-flash';
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-      model
-    )}:generateContent?key=${encodeURIComponent(apiKey)}`;
-
-    const parts: Array<Record<string, unknown>> = [{ text: params.userPrompt }];
-    for (const img of params.images || []) {
-      parts.push({
-        inline_data: {
-          mime_type: img.mimeType,
-          data: img.buffer.toString('base64'),
-        },
-      });
-    }
-
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        system_instruction: { parts: [{ text: params.systemPrompt }] },
-        contents: [{ role: 'user', parts }],
-        generationConfig: {
-          temperature,
-          responseMimeType: 'application/json',
-        },
-      }),
+    return callGeminiGenerateContent({
+      apiKey,
+      model: secrets.model || 'gemini-2.5-flash',
+      systemPrompt: params.systemPrompt,
+      userPrompt: params.userPrompt,
+      temperature,
+      images: params.images,
+      jsonMode: true,
     });
-
-    const data = (await res.json()) as {
-      error?: { message?: string };
-      candidates?: Array<{
-        content?: { parts?: Array<{ text?: string }> };
-      }>;
-    };
-    if (!res.ok) {
-      throw new Error(
-        `Gemini API error (${res.status}): ${data.error?.message || res.statusText}`
-      );
-    }
-    const text = data.candidates?.[0]?.content?.parts
-      ?.map((p) => p.text || '')
-      .join('');
-    if (!text) {
-      throw new Error('Gemini returned an empty response.');
-    }
-    return text;
   }
 
   // OpenAI or Custom OpenAI-compatible API

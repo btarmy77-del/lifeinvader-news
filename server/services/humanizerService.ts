@@ -25,7 +25,10 @@ import type {
   VariationResult,
 } from '../../shared/humanizer/types.js';
 import { getResolvedAISecrets } from './settingsService.js';
-import { AIConfigurationError } from './aiService.js';
+import {
+  AIConfigurationError,
+  callGeminiGenerateContent,
+} from './aiService.js';
 
 function clampTemperature(value: number): number {
   return Math.max(0.2, Math.min(1.0, Number(value.toFixed(2))));
@@ -73,40 +76,14 @@ async function completeTextWithConfiguredProvider(params: {
 
   if (secrets.provider === 'gemini') {
     const model = secrets.model || 'gemini-2.5-flash';
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-      model
-    )}:generateContent?key=${encodeURIComponent(apiKey)}`;
-
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        system_instruction: { parts: [{ text: params.systemPrompt }] },
-        contents: [{ role: 'user', parts: [{ text: params.userPrompt }] }],
-        generationConfig: {
-          temperature: params.temperature,
-        },
-      }),
+    const text = await callGeminiGenerateContent({
+      apiKey,
+      model,
+      systemPrompt: params.systemPrompt,
+      userPrompt: params.userPrompt,
+      temperature: params.temperature,
+      jsonMode: false,
     });
-
-    const data = (await res.json()) as {
-      error?: { message?: string };
-      candidates?: Array<{
-        content?: { parts?: Array<{ text?: string }> };
-      }>;
-    };
-    if (!res.ok) {
-      throw new Error(
-        `Gemini API error (${res.status}): ${data.error?.message || res.statusText}`
-      );
-    }
-    const text = data.candidates?.[0]?.content?.parts
-      ?.map((p) => p.text || '')
-      .join('')
-      .trim();
-    if (!text) {
-      throw new Error('Gemini returned an empty humanization response.');
-    }
     return { text, providerId: 'gemini', model };
   }
 

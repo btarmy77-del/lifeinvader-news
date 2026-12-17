@@ -46,15 +46,20 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 
   const data = (await res.json().catch(() => ({}))) as {
     error?: string;
+    message?: string;
     needsConfiguration?: boolean;
     validationErrors?: string[];
   };
 
   if (!res.ok) {
-    throw new ApiError(data.error || `Request failed (${res.status})`, res.status, {
-      needsConfiguration: data.needsConfiguration,
-      validationErrors: data.validationErrors,
-    });
+    throw new ApiError(
+      data.error || data.message || `Request failed (${res.status})`,
+      res.status,
+      {
+        needsConfiguration: data.needsConfiguration,
+        validationErrors: data.validationErrors,
+      }
+    );
   }
   return data as T;
 }

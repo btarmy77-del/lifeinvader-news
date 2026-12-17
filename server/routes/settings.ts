@@ -43,11 +43,17 @@ settingsRouter.put('/', requireAuth, async (req: AuthenticatedRequest, res) => {
 settingsRouter.post('/test-ai', requireAuth, async (_req, res) => {
   try {
     const result = await testAIConnection();
-    res.status(result.ok ? 200 : 400).json(result);
+    res.status(result.ok ? 200 : 400).json({
+      ...result,
+      error: result.ok ? undefined : result.message,
+    });
   } catch (err) {
+    const message =
+      err instanceof Error ? err.message : 'Connection test failed.';
     res.status(400).json({
       ok: false,
-      message: err instanceof Error ? err.message : 'Connection test failed.',
+      message,
+      error: message,
     });
   }
 });
