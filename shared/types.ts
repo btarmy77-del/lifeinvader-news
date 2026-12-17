@@ -82,6 +82,7 @@ export interface AppSettings {
   minCharacters: number;
   maxCharacters: number;
   requiredParagraphs: number;
+  radioMinWords: number;
   radioMaxWords: number;
   radioIntroTemplate: string;
   radioClosingTemplate: string;

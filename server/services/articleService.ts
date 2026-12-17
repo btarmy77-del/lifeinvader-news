@@ -9,7 +9,6 @@ import type {
 } from '../../shared/types.js';
 import {
   DEFAULT_REPORTER,
-  buildRadioBroadcast,
   countWords,
   normalizeCategory,
   validateArticle,
@@ -384,15 +383,7 @@ export async function getDashboardStats(): Promise<DashboardStats> {
     totalChars += val.characterCount;
     if (val.isValid) compliantCount++;
 
-    const radioText = buildRadioBroadcast({
-      headline: art.radioHeadline || art.headline,
-      summaryBody: art.radioSummaryBody,
-      reporterName: art.reporterName,
-      introTemplate: settings.radioIntroTemplate,
-      creditTemplate: settings.radioCreditTemplate,
-      closingTemplate: settings.radioClosingTemplate,
-    });
-    totalRadioWords += countWords(radioText);
+    totalRadioWords += countWords(art.radioSummaryBody);
   }
 
   return {

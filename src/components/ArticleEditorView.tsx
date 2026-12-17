@@ -187,6 +187,7 @@ export function ArticleEditorView({
         introTemplate: settings.radioIntroTemplate,
         creditTemplate: settings.radioCreditTemplate,
         closingTemplate: settings.radioClosingTemplate,
+        minWords: settings.radioMinWords,
         maxWords: settings.radioMaxWords,
       }),
     [form, settings]
@@ -519,8 +520,8 @@ export function ArticleEditorView({
           }`}
         >
           <Radio className="w-3.5 h-3.5" />
-          Radio Summary Editor ({radioValidation.totalWordCount}/
-          {settings.radioMaxWords} words)
+          Radio Summary Editor (Body: {radioValidation.summaryBodyWordCount} /{' '}
+          {settings.radioMinWords}–{settings.radioMaxWords} words)
         </button>
         <button
           onClick={() => setActiveTab('preview')}
@@ -1023,7 +1024,8 @@ export function ArticleEditorView({
                   Broadcast Summary Body
                 </label>
                 <span className="font-mono-code text-slate-400">
-                  Body: {radioValidation.summaryBodyWordCount} words
+                  Body: {radioValidation.summaryBodyWordCount} /{' '}
+                  {settings.radioMinWords}–{settings.radioMaxWords} words
                 </span>
               </div>
               <textarea
@@ -1066,7 +1068,9 @@ export function ArticleEditorView({
                       : 'bg-rose-500/15 border border-rose-500/40 text-rose-300'
                   }`}
                 >
-                  {radioValidation.totalWordCount} / {settings.radioMaxWords} words
+                  Body: {radioValidation.summaryBodyWordCount} /{' '}
+                  {settings.radioMinWords}–{settings.radioMaxWords}w · Total:{' '}
+                  {radioValidation.totalWordCount}w
                 </span>
               </div>
 

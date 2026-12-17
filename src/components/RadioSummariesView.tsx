@@ -114,8 +114,9 @@ export function RadioSummariesView({
             Radio Broadcast Summaries
           </h1>
           <p className="text-sm text-slate-400 mt-1">
-            Official LifeInvader radio scripts (max {settings.radioMaxWords}{' '}
-            words). Edits here never modify full newspaper articles.
+            Official LifeInvader radio scripts (summary body:{' '}
+            {settings.radioMinWords}–{settings.radioMaxWords} words). Edits here
+            never modify full newspaper articles.
           </p>
         </div>
 
@@ -156,6 +157,7 @@ export function RadioSummariesView({
               introTemplate: settings.radioIntroTemplate,
               creditTemplate: settings.radioCreditTemplate,
               closingTemplate: settings.radioClosingTemplate,
+              minWords: settings.radioMinWords,
               maxWords: settings.radioMaxWords,
             });
             const formatted = buildRadioBroadcast({
@@ -191,7 +193,8 @@ export function RadioSummariesView({
                           : 'bg-rose-500/15 border border-rose-500/35 text-rose-300'
                       }`}
                     >
-                      {check.totalWordCount} / {settings.radioMaxWords} words
+                      Body: {check.summaryBodyWordCount} /{' '}
+                      {settings.radioMinWords}–{settings.radioMaxWords}w
                     </span>
                   </div>
 

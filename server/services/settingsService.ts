@@ -10,6 +10,7 @@ import {
   DEFAULT_RADIO_CREDIT_TEMPLATE,
   DEFAULT_RADIO_INTRO,
   DEFAULT_RADIO_MAX_WORDS,
+  DEFAULT_RADIO_MIN_WORDS,
   DEFAULT_REPORTER,
 } from '../../shared/validation.js';
 
@@ -71,6 +72,7 @@ export async function getPublicSettings(): Promise<AppSettings> {
     requiredParagraphs: Number(
       map.get('requiredParagraphs') || DEFAULT_PARAGRAPH_COUNT
     ),
+    radioMinWords: Number(map.get('radioMinWords') || DEFAULT_RADIO_MIN_WORDS),
     radioMaxWords: Number(map.get('radioMaxWords') || DEFAULT_RADIO_MAX_WORDS),
     radioIntroTemplate: map.get('radioIntroTemplate') || DEFAULT_RADIO_INTRO,
     radioCreditTemplate:
@@ -142,6 +144,7 @@ export async function updateSettings(
     ['minCharacters', 'minCharacters'],
     ['maxCharacters', 'maxCharacters'],
     ['requiredParagraphs', 'requiredParagraphs'],
+    ['radioMinWords', 'radioMinWords'],
     ['radioMaxWords', 'radioMaxWords'],
     ['aiTemperature', 'aiTemperature'],
   ];

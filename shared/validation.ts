@@ -9,6 +9,7 @@ export const DEFAULT_REPORTER = 'Mortal IceBerg';
 export const DEFAULT_MIN_CHARS = 700;
 export const DEFAULT_MAX_CHARS = 2000;
 export const DEFAULT_PARAGRAPH_COUNT = 4;
+export const DEFAULT_RADIO_MIN_WORDS = 70;
 export const DEFAULT_RADIO_MAX_WORDS = 100;
 
 export const DEFAULT_RADIO_INTRO =
@@ -175,8 +176,10 @@ export function validateRadioSummary(params: {
   introTemplate?: string;
   creditTemplate?: string;
   closingTemplate?: string;
+  minWords?: number;
   maxWords?: number;
 }): RadioValidationResult {
+  const minWords = params.minWords ?? DEFAULT_RADIO_MIN_WORDS;
   const maxWords = params.maxWords ?? DEFAULT_RADIO_MAX_WORDS;
   const reporter = (params.reporterName || DEFAULT_REPORTER).trim() || DEFAULT_REPORTER;
   const intro = (params.introTemplate || DEFAULT_RADIO_INTRO).trim();
@@ -202,9 +205,14 @@ export function validateRadioSummary(params: {
   const errors: string[] = [];
   if (!hasHeadline) errors.push('Radio headline is required.');
   if (!hasSummaryBody) errors.push('Radio summary body is required.');
-  if (totalWordCount > maxWords) {
+  if (summaryBodyWordCount < minWords) {
     errors.push(
-      `Radio broadcast exceeds ${maxWords} words (currently ${totalWordCount} words).`
+      `Radio summary body is too short: ${summaryBodyWordCount} words (minimum ${minWords} words).`
+    );
+  }
+  if (summaryBodyWordCount > maxWords) {
+    errors.push(
+      `Radio summary body exceeds ${maxWords} words (currently ${summaryBodyWordCount} words).`
     );
   }
   if (!hasReporterCredit) {

@@ -13,6 +13,7 @@ import {
   DEFAULT_RADIO_CREDIT_TEMPLATE,
   DEFAULT_RADIO_INTRO,
   DEFAULT_RADIO_MAX_WORDS,
+  DEFAULT_RADIO_MIN_WORDS,
   DEFAULT_REPORTER,
 } from '../../shared/validation.js';
 
@@ -178,6 +179,7 @@ class DatabaseClient {
       minCharacters: String(DEFAULT_MIN_CHARS),
       maxCharacters: String(DEFAULT_MAX_CHARS),
       requiredParagraphs: String(DEFAULT_PARAGRAPH_COUNT),
+      radioMinWords: String(DEFAULT_RADIO_MIN_WORDS),
       radioMaxWords: String(DEFAULT_RADIO_MAX_WORDS),
       radioIntroTemplate: DEFAULT_RADIO_INTRO,
       radioCreditTemplate: DEFAULT_RADIO_CREDIT_TEMPLATE,

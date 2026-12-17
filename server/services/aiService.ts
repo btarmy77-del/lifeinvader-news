@@ -3,8 +3,6 @@ import {
   type WritingTone,
 } from '../../shared/types.js';
 import {
-  buildRadioBroadcast,
-  countWords,
   normalizeCategory,
   validateArticle,
   validateRadioSummary,
@@ -228,27 +226,11 @@ function buildLifeInvaderSystemPrompt(params: {
   minChars: number;
   maxChars: number;
   requiredParagraphs: number;
+  radioMinWords: number;
   radioMaxWords: number;
-  radioIntro: string;
-  radioCredit: string;
-  radioClosing: string;
   styleInstructions: string;
 }): string {
-  const fixedRadioOverheadWords = countWords(
-    buildRadioBroadcast({
-      headline: '',
-      summaryBody: '',
-      reporterName: params.reporter,
-      introTemplate: params.radioIntro,
-      creditTemplate: params.radioCredit,
-      closingTemplate: params.radioClosing,
-      markdown: false,
-    })
-  );
-  const maxBodyPlusHeadlineWords = Math.max(
-    25,
-    params.radioMaxWords - fixedRadioOverheadWords
-  );
+  const targetMid = Math.round((params.radioMinWords + params.radioMaxWords) / 2);
 
   return `You are a senior investigative journalist and newsroom editor at LifeInvader News in Los Santos (GTA 5 / FiveM universe).
 
@@ -266,8 +248,8 @@ MANDATORY EDITORIAL RULES:
 6. CATEGORY: Choose exactly one from: ${ARTICLE_CATEGORIES.join(', ')}.
 7. RADIO SUMMARY:
    - "radioHeadline": Same as or tightly aligned with the article headline.
-   - "radioSummaryBody": A crisp, broadcast-ready summary of the article's key facts only (no new info).
-   - IMPORTANT WORD LIMIT: The official LifeInvader radio intro, credit ("${params.reporter}"), and closing already use ${fixedRadioOverheadWords} words. Therefore, "radioHeadline" + "radioSummaryBody" combined MUST stay under ${maxBodyPlusHeadlineWords} words (aim for 35–50 words for radioSummaryBody) so the full broadcast never exceeds ${params.radioMaxWords} words!
+   - "radioSummaryBody": A crisp, broadcast-ready summary explaining the key facts of the article only (no new info).
+   - IMPORTANT WORD LIMIT: "radioSummaryBody" MUST be strictly between ${params.radioMinWords} and ${params.radioMaxWords} words (target ~${targetMid} words). The greeting, headline, reporter credit ("${params.reporter}"), and closing are added outside "radioSummaryBody" and do not count toward this ${params.radioMinWords}–${params.radioMaxWords} word body requirement.
 8. ADDITIONAL NEWSROOM STYLE NOTES: ${params.styleInstructions || 'Neutral, factual newspaper journalism.'}
 
 Respond strictly as a JSON object.`;
@@ -295,10 +277,8 @@ export async function generateArticleFromImages(params: {
     minChars: settings.minCharacters,
     maxChars: settings.maxCharacters,
     requiredParagraphs: settings.requiredParagraphs,
+    radioMinWords: settings.radioMinWords,
     radioMaxWords: settings.radioMaxWords,
-    radioIntro: settings.radioIntroTemplate,
-    radioCredit: settings.radioCreditTemplate,
-    radioClosing: settings.radioClosingTemplate,
     styleInstructions: settings.aiStyleInstructions,
   });
 
@@ -317,7 +297,7 @@ Return JSON with this exact schema:
   "headline": "Unique professional newspaper headline",
   "paragraphs": ["Paragraph 1", "Paragraph 2", "Paragraph 3", "Paragraph 4"],
   "radioHeadline": "Headline for radio broadcast",
-  "radioSummaryBody": "Concise 35-50 word radio summary of the article"
+  "radioSummaryBody": "Natural radio summary of the article strictly between ${settings.radioMinWords} and ${settings.radioMaxWords} words"
 }`;
 
   let raw = await callAIModel({
@@ -352,6 +332,7 @@ Return JSON with this exact schema:
       introTemplate: settings.radioIntroTemplate,
       creditTemplate: settings.radioCreditTemplate,
       closingTemplate: settings.radioClosingTemplate,
+      minWords: settings.radioMinWords,
       maxWords: settings.radioMaxWords,
     });
 
@@ -392,7 +373,7 @@ ${[...articleCheck.errors, ...radioCheck.errors].map((e) => `- ${e}`).join('\n')
 Current metrics:
 - Paragraph count: ${articleCheck.paragraphCount} (MUST be ${settings.requiredParagraphs})
 - Joined 4-paragraph character count: ${articleCheck.characterCount} (MUST be ${settings.minCharacters}..${settings.maxCharacters})
-- Total radio broadcast words: ${radioCheck.totalWordCount} (MUST be <= ${settings.radioMaxWords})
+- Radio summary body ("radioSummaryBody") words: ${radioCheck.summaryBodyWordCount} (MUST be ${settings.radioMinWords}..${settings.radioMaxWords} words)
 
 Previous JSON:
 ${JSON.stringify(parsed, null, 2)}
@@ -433,10 +414,8 @@ export async function assistArticleEdit(params: {
     minChars: settings.minCharacters,
     maxChars: settings.maxCharacters,
     requiredParagraphs: settings.requiredParagraphs,
+    radioMinWords: settings.radioMinWords,
     radioMaxWords: settings.radioMaxWords,
-    radioIntro: settings.radioIntroTemplate,
-    radioCredit: settings.radioCreditTemplate,
-    radioClosing: settings.radioClosingTemplate,
     styleInstructions: settings.aiStyleInstructions,
   });
 
@@ -528,22 +507,13 @@ export async function generateRadioSummaryFromArticle(params: {
 }): Promise<{ radioHeadline: string; radioSummaryBody: string }> {
   const settings = await getPublicSettings();
   const reporter = params.reporterName || settings.defaultReporter;
-  const overhead = countWords(
-    buildRadioBroadcast({
-      headline: '',
-      summaryBody: '',
-      reporterName: reporter,
-      introTemplate: settings.radioIntroTemplate,
-      creditTemplate: settings.radioCreditTemplate,
-      closingTemplate: settings.radioClosingTemplate,
-      markdown: false,
-    })
+  const targetMid = Math.round(
+    (settings.radioMinWords + settings.radioMaxWords) / 2
   );
-  const maxContentWords = Math.max(20, settings.radioMaxWords - overhead);
 
   const systemPrompt = `You are a LifeInvader Radio broadcast writer in Los Santos. Summarize the supplied newspaper article accurately without adding any outside facts.
-The fixed greeting, reporter credit (${reporter}), and closing already take ${overhead} words.
-Therefore, radioHeadline + radioSummaryBody MUST total at most ${maxContentWords} words so the complete broadcast never exceeds ${settings.radioMaxWords} words.
+"radioSummaryBody" MUST be strictly between ${settings.radioMinWords} and ${settings.radioMaxWords} words (aim for ~${targetMid} words).
+Do NOT include the LifeInvader greeting, closing, or "Read more..." line inside "radioSummaryBody" — those are templated separately.
 Return strictly JSON: { "radioHeadline": "...", "radioSummaryBody": "..." }`;
 
   const userPrompt = `Article Headline: ${params.headline}
@@ -566,6 +536,7 @@ ${params.paragraphs.join('\n\n')}`;
       introTemplate: settings.radioIntroTemplate,
       creditTemplate: settings.radioCreditTemplate,
       closingTemplate: settings.radioClosingTemplate,
+      minWords: settings.radioMinWords,
       maxWords: settings.radioMaxWords,
     });
     if (check.isValid) {
@@ -573,12 +544,12 @@ ${params.paragraphs.join('\n\n')}`;
     }
     if (attempt === 2) {
       throw new Error(
-        `Radio summary exceeded word limit after retries: ${check.errors.join(' ')}`
+        `Radio summary failed word count validation after retries: ${check.errors.join(' ')}`
       );
     }
     raw = await callAIModel({
       systemPrompt,
-      userPrompt: `Your radio summary was ${check.totalWordCount} total words (limit ${settings.radioMaxWords}). Shorten "radioSummaryBody" to ~30-40 words while keeping the core facts.\n\nPrevious:\n${JSON.stringify(
+      userPrompt: `Your "radioSummaryBody" had ${check.summaryBodyWordCount} words, which violates the ${settings.radioMinWords}–${settings.radioMaxWords} word requirement (${check.errors.join('; ')}). Rewrite "radioSummaryBody" so it has ~${targetMid} words (strictly between ${settings.radioMinWords} and ${settings.radioMaxWords} words) while keeping the core facts.\n\nPrevious:\n${JSON.stringify(
         parsed
       )}`,
       temperatureOverride: 0.2,

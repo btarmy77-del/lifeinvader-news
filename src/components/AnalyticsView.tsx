@@ -58,14 +58,14 @@ export function AnalyticsView({
 
         <div className="li-panel rounded-2xl p-5">
           <div className="flex items-center justify-between text-xs text-slate-400 mb-2">
-            <span>Avg. Radio Broadcast</span>
+            <span>Avg. Radio Summary Body</span>
             <Radio className="w-4 h-4 text-fuchsia-400" />
           </div>
           <div className="font-display text-3xl font-extrabold text-white">
             {stats?.avgRadioWordCount ?? 0}w
           </div>
           <div className="text-[11px] text-slate-500 mt-1">
-            Limit: {settings.radioMaxWords} words maximum
+            Target: {settings.radioMinWords}–{settings.radioMaxWords} words
           </div>
         </div>
 

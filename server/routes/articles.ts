@@ -305,6 +305,7 @@ articlesRouter.put('/:id', requireAuth, async (req: AuthenticatedRequest, res) =
       introTemplate: settings.radioIntroTemplate,
       creditTemplate: settings.radioCreditTemplate,
       closingTemplate: settings.radioClosingTemplate,
+      minWords: settings.radioMinWords,
       maxWords: settings.radioMaxWords,
     });
 

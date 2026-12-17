@@ -29,6 +29,7 @@ export function SettingsView({
   const [requiredParagraphs, setRequiredParagraphs] = useState(
     settings.requiredParagraphs
   );
+  const [radioMinWords, setRadioMinWords] = useState(settings.radioMinWords);
   const [radioMaxWords, setRadioMaxWords] = useState(settings.radioMaxWords);
   const [radioIntroTemplate, setRadioIntroTemplate] = useState(
     settings.radioIntroTemplate
@@ -72,6 +73,7 @@ export function SettingsView({
         minCharacters,
         maxCharacters,
         requiredParagraphs,
+        radioMinWords,
         radioMaxWords,
         radioIntroTemplate,
         radioCreditTemplate,
@@ -455,7 +457,18 @@ export function SettingsView({
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-400 mb-1">
-                  Radio Max Words
+                  Radio Body Min Words
+                </label>
+                <input
+                  type="number"
+                  value={radioMinWords}
+                  onChange={(e) => setRadioMinWords(Number(e.target.value))}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-xs text-white font-mono-code"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-400 mb-1">
+                  Radio Body Max Words
                 </label>
                 <input
                   type="number"

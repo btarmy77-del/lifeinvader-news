@@ -154,9 +154,9 @@ export function TemplatesView({
               </span>
             </div>
             <div className="flex justify-between">
-              <span>Radio Summary Limit</span>
+              <span>Radio Summary Body Limit</span>
               <span className="font-mono-code text-amber-300 font-bold">
-                Max {settings.radioMaxWords} words
+                {settings.radioMinWords} – {settings.radioMaxWords} words
               </span>
             </div>
           </div>
