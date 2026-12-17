@@ -26,7 +26,9 @@ const AI_CLICHE_PATTERNS: Array<{ label: string; regex: RegExp }> = [
   },
   { label: 'testament to', regex: /\btestament to\b/i },
   { label: 'pivotal role', regex: /\bpivotal role\b/i },
+  { label: 'crucial role', regex: /\bcrucial role\b/i },
   { label: 'ever-evolving landscape', regex: /\bever[- ]evolving landscape\b/i },
+  { label: 'rapidly evolving', regex: /\brapidly evolving\b/i },
   {
     label: 'navigate the complexities',
     regex: /\bnavigat(?:e|ing) the complexities\b/i,
@@ -40,8 +42,12 @@ const AI_CLICHE_PATTERNS: Array<{ label: string; regex: RegExp }> = [
   },
   { label: 'in conclusion', regex: /^\s*in conclusion[,:]/im },
   {
-    label: 'moreover / furthermore overuse',
+    label: 'moreover / furthermore / additionally',
     regex: /\b(?:moreover|furthermore|additionally)\b,/i,
+  },
+  {
+    label: 'notably / importantly opener',
+    regex: /(?:^|[.!?]\s+)(?:notably|importantly|significantly|interestingly),/i,
   },
   { label: 'embark on a journey', regex: /\bembark(?:ing)? on a journey\b/i },
   {
@@ -50,7 +56,52 @@ const AI_CLICHE_PATTERNS: Array<{ label: string; regex: RegExp }> = [
   },
   { label: 'cutting-edge', regex: /\bcutting[- ]edge\b/i },
   { label: 'realm of', regex: /\bin the realm of\b/i },
+  {
+    label: 'significant development',
+    regex: /\bin a significant development\b/i,
+  },
+  {
+    label: 'major milestone',
+    regex: /\bmark(?:s|ed|ing)? a (?:major|significant|historic) milestone\b/i,
+  },
+  {
+    label: 'amid growing concerns',
+    regex: /\bamid(?:st)? (?:growing|mounting|rising) concerns\b/i,
+  },
+  { label: 'spearheaded by', regex: /\bspearheaded by\b/i },
+  { label: 'poised to', regex: /\bpoised to\b/i },
+  { label: 'sent shockwaves', regex: /\bsent shockwaves\b/i },
+  {
+    label: 'sparks debate',
+    regex: /\bspark(?:s|ed|ing) (?:intense |widespread )?debate\b/i,
+  },
+  { label: 'remains to be seen', regex: /\bremains to be seen\b/i },
+  {
+    label: 'raises questions about',
+    regex: /\brais(?:e|es|ing) questions about\b/i,
+  },
+  { label: 'sheds light on', regex: /\bshed(?:s|ding)? light on\b/i },
+  { label: 'stark reminder', regex: /\bstark reminder\b/i },
+  { label: 'double-edged sword', regex: /\bdouble[- ]edged sword\b/i },
+  {
+    label: 'paradigm / seismic shift',
+    regex: /\b(?:paradigm|seismic|notable) shift\b/i,
+  },
+  {
+    label: 'serves / stands as a',
+    regex: /\b(?:serves|stands) as a\b/i,
+  },
+  {
+    label: 'not only ... but also',
+    regex: /\bnot only\b[\s\S]{1,80}\bbut also\b/i,
+  },
+  { label: 'paving the way', regex: /\bpaving the way for\b/i },
+  { label: 'multifaceted', regex: /\bmultifaceted\b/i },
+  { label: 'holistic approach', regex: /\bholistic approach\b/i },
 ];
+
+const PARTICIPIAL_TAIL_REGEX =
+  /,\s+(?:highlighting|underscoring|marking|signaling|reflecting|demonstrating|paving|sparking|prompting|aiming|seeking|reinforcing|showcasing|emphasizing|illustrating|indicating|suggesting)\b/gi;
 
 export interface ParsedBlock {
   index: number;
@@ -337,6 +388,28 @@ export function analyzeText(text: string): TextAnalysis {
     }
   }
 
+  const participialTails = (trimmed.match(PARTICIPIAL_TAIL_REGEX) ?? []).length;
+
+  let uniformSentenceRuns = 0;
+  for (let i = 0; i <= sentenceLengths.length - 3; i++) {
+    const win = sentenceLengths.slice(i, i + 3);
+    const span = Math.max(...win) - Math.min(...win);
+    if (span <= 3) {
+      uniformSentenceRuns += 1;
+    }
+  }
+
+  const lowBurstinessPenalty =
+    sentenceCount >= 3 ? Math.max(0, 45 - burstinessScore) : 0;
+  const rawCadence =
+    clicheMatches.length * 14 +
+    participialTails * 12 +
+    uniformSentenceRuns * 10 +
+    repetitiveOpeners.length * 8 +
+    lowBurstinessPenalty;
+  const aiCadenceScore =
+    wordCount === 0 ? 0 : Math.max(0, Math.min(100, Math.round(rawCadence)));
+
   return {
     wordCount,
     charCount,
@@ -348,6 +421,9 @@ export function analyzeText(text: string): TextAnalysis {
     readabilityScore,
     detectedLanguage: detectLanguage(trimmed),
     clicheMatches,
+    participialTails,
+    uniformSentenceRuns,
+    aiCadenceScore,
     repetitiveOpeners: Array.from(new Set(repetitiveOpeners)),
     protectedEntities: extractProtectedEntities(trimmed),
   };

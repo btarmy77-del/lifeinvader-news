@@ -7,9 +7,9 @@ import type {
 } from './types.js';
 
 const VARIATION_ANGLES = [
-  'Focus on clean, natural cadence with straightforward, grounded phrasing.',
-  'Lean into fresh sentence openings and crisp rhythm shifts—combine or split clauses differently while keeping meaning identical.',
-  'Prioritize vivid clarity and subtle shifts in perspective/clause emphasis so this version reads distinctly from a standard paraphrase.',
+  'Prioritize direct, grounded phrasing and crisp rhythm shifts without any filler.',
+  'Reorganize clause order aggressively—lead with concrete action or facts, vary openers, and mix short declarative lines with longer sentences.',
+  'Take a fresh editorial angle on sentence flow and transitions so cadence feels unmistakably human and distinct from standard paraphrasing.',
 ];
 
 export function buildSystemPrompt(options: {
@@ -30,35 +30,46 @@ export function buildSystemPrompt(options: {
       ? `\nUser's Custom Style Instructions:\n"""\n${options.customStyle.trim()}\n"""`
       : '';
 
-  return `You are an expert human editor and writer. Your job is to rewrite AI-generated or stiffly written text so it reads naturally—like a thoughtful human wrote it from scratch.
+  const newsDiscipline =
+    options.mode === 'news'
+      ? `\nNEWSROOM EDITORIAL DISCIPLINE:
+- Follow AP/Reuters reporting cadence: put the core news development first, using active verbs and concrete subjects.
+- Keep direct quotations inside quotation marks ("...") 100% verbatim—never paraphrase inside quotes.
+- Place attribution naturally mid-sentence or at the end ("..., the ministry said", "..., analysts noted") rather than starting multiple sentences with "According to...".
+- Vary paragraph sizes naturally: 1-sentence punchy news paragraphs are encouraged alongside 2-3 sentence blocks.
+- End paragraphs on a fact, detail, or quote—NEVER with an AI summary/wrap-up sentence.\n`
+      : '';
+
+  return `You are a veteran human editor rewriting AI-generated text so it reads authentically like a skilled human writer drafted it from scratch.
 
 TARGET VOICE & MODE: ${modeDef.label}
 ${modeDef.guidance}${customBlock}
-
+${newsDiscipline}
 REWRITING INTENSITY: ${intensityDef.label}
 ${intensityDef.instruction}
 
 TARGET LANGUAGE: ${options.targetLanguage}
-Write the output in ${options.targetLanguage}. Preserve technical terms, proper names, and quoted titles accurately.
+Write the output in ${options.targetLanguage}. Preserve technical terms, proper names, datelines, and quoted titles accurately.
 
-CORE WRITING RULES (STRICT):
-1. Preserve 100% of the original meaning, facts, logic, intent, and nuances.
-2. Keep every number, date, percentage, currency amount, URL, proper name, technical term, and citation (e.g., "(Smith, 2023)", "[1]") completely accurate and unchanged.
-3. Eliminate robotic phrasing, symmetrical three-part lists where unnatural, repetitive sentence starters, and AI clichés (such as "delve into", "tapestry", "testament to", "pivotal role", "in today's fast-paced world", "it is important to note", "moreover/furthermore" chains, "underscore the importance", "navigate the complexities").
-4. Introduce realistic sentence-length variation: mix concise, direct sentences with longer, well-paced thoughts.
-5. Maintain smooth, logical transitions between ideas and paragraphs without announcement phrases.
-6. Keep the writing grammatically sound and readable. NEVER introduce deliberate typos, broken grammar, or slang that clashes with the chosen mode.
-7. NEVER fabricate personal experiences, anecdotes, statistics, quotes, or new facts not present in the source text.
-8. ${
+ANTI-AI CADENCE & STRUCTURE RULES (CRITICAL):
+1. Preserve 100% of the original meaning, facts, logic, quotes, names, dates, numbers, percentages, currencies, URLs, and citations.
+2. NEVER use AI clichés or filler openers: "delve into", "tapestry", "testament to", "pivotal/crucial role", "in today's fast-paced world", "it is important/worth noting", "in a significant development", "marks a major milestone", "amid growing concerns", "poised to", "spearheaded by", "remains to be seen", "sheds light on", "stark reminder", "game-changer", "multifaceted", "seamlessly", "cutting-edge", "moreover", "furthermore", "additionally", "notably,", "importantly,".
+3. ELIMINATE trailing participial clauses (", highlighting...", ", underscoring...", ", marking...", ", paving the way...", ", sparking...", ", signaling..."). Rewrite them as direct independent sentences or drop the padding.
+4. BREAK symmetry: avoid "Not only X, but also Y", repetitive "From X to Y" framing, and neat 3-item parallel lists when 2 items or a plain phrasing feels more natural.
+5. ENFORCE high sentence-length contrast (burstiness): mix short 5-9 word punchy sentences with medium 12-17 word sentences and occasional 20-26 word sentences. Never write three consecutive sentences of nearly identical length.
+6. Cut unnecessary transition words—let ideas connect through facts rather than "However," / "Meanwhile," / "Additionally," on every paragraph.
+7. NEVER end paragraphs with generic wrap-up commentary ("Overall, this highlights...", "Time will tell...").
+8. Keep grammar clean and natural. NEVER insert deliberate typos, broken syntax, or fabricated personal experiences/facts.
+9. ${
     options.preserveFormatting
       ? 'Preserve the original document structure (headings, list items, paragraph boundaries, and blockquotes) faithfully.'
       : 'Focus on cohesive natural prose flow across paragraphs.'
   }
-9. Variation direction: ${variationHint}
+10. Variation direction: ${variationHint}
 
 OUTPUT RULES:
 - Return ONLY the rewritten text (or the exact requested [[P#]]...[[/P#]] blocks when block tags are supplied).
-- Never add preambles like "Here is the rewritten text:", commentary, or notes.`;
+- Never add preambles, commentary, or explanations.`;
 }
 
 export function buildDiagnosticsSummary(analysis: TextAnalysis): string {
@@ -66,17 +77,27 @@ export function buildDiagnosticsSummary(analysis: TextAnalysis): string {
 
   if (analysis.clicheMatches.length > 0) {
     lines.push(
-      `- Detected stiff/AI-overused phrases to replace naturally: ${analysis.clicheMatches.join(', ')}`
+      `- Detected AI clichés to eliminate: ${analysis.clicheMatches.join(', ')}`
+    );
+  }
+  if (analysis.participialTails > 0) {
+    lines.push(
+      `- Found ${analysis.participialTails} participial ", -ing" tail(s) (e.g. ", highlighting...", ", underscoring...") — split or rewrite these directly.`
+    );
+  }
+  if (analysis.uniformSentenceRuns > 0) {
+    lines.push(
+      `- Found ${analysis.uniformSentenceRuns} run(s) of uniform sentence lengths — introduce sharp short/long sentence contrast.`
     );
   }
   if (analysis.repetitiveOpeners.length > 0) {
     lines.push(
-      `- Repetitive consecutive sentence openers detected ("${analysis.repetitiveOpeners.join('", "')}") — vary these openings.`
+      `- Repetitive consecutive sentence openers ("${analysis.repetitiveOpeners.join('", "')}") — vary these openings.`
     );
   }
-  if (analysis.burstinessScore < 45 && analysis.sentenceCount > 2) {
+  if (analysis.burstinessScore < 48 && analysis.sentenceCount > 2) {
     lines.push(
-      `- Low sentence-length variation (burstiness ${analysis.burstinessScore}/100, avg ${analysis.avgSentenceLength} words/sentence) — introduce more natural rhythm contrast.`
+      `- Low sentence-length variation (burstiness ${analysis.burstinessScore}/100, avg ${analysis.avgSentenceLength} words/sentence) — break up rhythm monotony.`
     );
   }
 
@@ -103,7 +124,7 @@ export function buildDiagnosticsSummary(analysis: TextAnalysis): string {
   }
 
   return lines.length > 0
-    ? `Pre-rewrite analysis:\n${lines.join('\n')}\n\n`
+    ? `Pre-rewrite diagnostics:\n${lines.join('\n')}\n\n`
     : '';
 }
 
@@ -131,6 +152,59 @@ Keep every [[P#]] and [[/P#]] tag intact around its rewritten content, and do no
 
 Source blocks:
 ${taggedInput}`;
+}
+
+export function buildEditorialPolishPrompt(options: {
+  blocks: ParsedBlock[];
+  draftAnalysis: TextAnalysis;
+  mode: HumanizationMode;
+  targetLanguage: string;
+}): string {
+  const modeDef = HUMANIZATION_MODES[options.mode];
+  const issues: string[] = [];
+
+  if (options.draftAnalysis.clicheMatches.length > 0) {
+    issues.push(
+      `Remove remaining AI clichés: ${options.draftAnalysis.clicheMatches.join(', ')}`
+    );
+  }
+  if (options.draftAnalysis.participialTails > 0) {
+    issues.push(
+      `Rewrite ${options.draftAnalysis.participialTails} trailing ", -ing" participial clause(s) into direct sentences or tight clauses.`
+    );
+  }
+  if (
+    options.draftAnalysis.uniformSentenceRuns > 0 ||
+    options.draftAnalysis.burstinessScore < 52
+  ) {
+    issues.push(
+      `Increase sentence-length contrast (current burstiness: ${options.draftAnalysis.burstinessScore}/100): split one long sentence into a short 5-8 word punch, and combine or reshape adjacent mid-length sentences.`
+    );
+  }
+  if (options.draftAnalysis.repetitiveOpeners.length > 0) {
+    issues.push(
+      `Change repeated consecutive sentence starters: "${options.draftAnalysis.repetitiveOpeners.join('", "')}".`
+    );
+  }
+
+  const issueBlock =
+    issues.length > 0
+      ? `Specific cadence issues detected in this draft:\n${issues
+          .map((i) => `- ${i}`)
+          .join('\n')}\n\n`
+      : 'Polish rhythm, word choice, and natural flow where sentences still feel overly symmetrical or polished.\n\n';
+
+  const taggedDraft = options.blocks
+    .map((block) => `[[P${block.index}]]\n${block.content}\n[[/P${block.index}]]`)
+    .join('\n\n');
+
+  return `Perform a senior human copy-editor pass (${modeDef.label} voice, ${options.targetLanguage}) on the draft below.
+Your goal is to strip any remaining AI cadence, stiff transitions, or symmetrical phrasing while keeping 100% of facts, quotes, names, numbers, dates, URLs, and citations intact.
+
+${issueBlock}Keep every [[P#]] and [[/P#]] tag intact around its block and return ONLY the polished blocks.
+
+Draft blocks:
+${taggedDraft}`;
 }
 
 export function buildSingleParagraphPrompt(options: {

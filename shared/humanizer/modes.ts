@@ -5,6 +5,16 @@ import type {
 } from './types.js';
 
 export const HUMANIZATION_MODES: Record<HumanizationMode, ModeDefinition> = {
+  news: {
+    id: 'news',
+    label: 'News & Journalism',
+    shortLabel: 'Newsroom',
+    description:
+      'AP/Reuters-style editorial prose: crisp leads, natural attribution, zero hype or AI wrap-ups.',
+    temperature: 0.72,
+    guidance:
+      "Write like an experienced print or wire journalist filing clean copy for an editor. Put the strongest news fact first in plain, active English. Use natural attribution ('..., officials said' or '..., the agency reported' mid-sentence or at the end) rather than opening sentences with 'According to...'. Vary paragraph length—allow crisp 1-sentence news paragraphs alongside 2-3 sentence blocks. NEVER end paragraphs with editorializing wrap-up sentences ('Overall, this marks...', 'It remains to be seen...'). Cut all hype adjectives, participial ', -ing' tails, and AI clichés, while keeping every quote, name, title, date, and number 100% intact.",
+  },
   casual: {
     id: 'casual',
     label: 'Casual Human',
@@ -30,10 +40,10 @@ export const HUMANIZATION_MODES: Record<HumanizationMode, ModeDefinition> = {
     label: 'Professional Human',
     shortLabel: 'Professional',
     description:
-      "Authentic workplace and newsroom communication that respects the reader's time.",
+      "Authentic workplace and business communication that respects the reader's time.",
     temperature: 0.65,
     guidance:
-      "Write like an experienced colleague or journalist communicating clearly. Be direct, credible, and polite without sounding like a canned template. Cut buzzwords ('synergy', 'leverage', 'delve into', 'tapestry') and keep sentences purposeful.",
+      "Write like an experienced colleague or leader communicating clearly at work. Be direct, credible, and polite without sounding like a canned corporate memo. Cut buzzwords ('synergy', 'leverage', 'delve into', 'tapestry') and keep sentences purposeful.",
   },
   conversational: {
     id: 'conversational',
@@ -42,7 +52,7 @@ export const HUMANIZATION_MODES: Record<HumanizationMode, ModeDefinition> = {
     description: 'Warm, friendly, realistic spoken-rhythm prose.',
     temperature: 0.82,
     guidance:
-      'Write as if speaking directly to an engaged reader. Use warm, grounded phrasing, occasional short punchy sentences alongside longer thoughts, and direct clarity—without sounding overly chatty, cheesy, or artificial.',
+      'Write as if speaking directly to an engaged reader over coffee. Use warm, grounded phrasing, occasional short punchy sentences alongside longer thoughts, and direct address where natural—without sounding overly chatty, cheesy, or artificial.',
   },
   simple: {
     id: 'simple',

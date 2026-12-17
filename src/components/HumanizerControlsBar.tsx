@@ -1,5 +1,6 @@
 import {
   AlignLeft,
+  Cpu,
   Globe2,
   Layers,
   SlidersHorizontal,
@@ -13,6 +14,7 @@ import {
 import type {
   DetectedLanguage,
   HumanizationMode,
+  ModelTier,
   RewritingIntensity,
 } from '../../shared/humanizer/types';
 
@@ -23,6 +25,10 @@ interface HumanizerControlsBarProps {
   onCustomStyleChange: (val: string) => void;
   intensity: RewritingIntensity;
   onIntensityChange: (val: RewritingIntensity) => void;
+  editorialPolish: boolean;
+  onEditorialPolishChange: (val: boolean) => void;
+  modelTier: ModelTier;
+  onModelTierChange: (val: ModelTier) => void;
   variations: 1 | 2 | 3;
   onVariationsChange: (val: 1 | 2 | 3) => void;
   preserveFormatting: boolean;
@@ -41,6 +47,10 @@ export function HumanizerControlsBar({
   onCustomStyleChange,
   intensity,
   onIntensityChange,
+  editorialPolish,
+  onEditorialPolishChange,
+  modelTier,
+  onModelTierChange,
   variations,
   onVariationsChange,
   preserveFormatting,
@@ -109,7 +119,7 @@ export function HumanizerControlsBar({
         )}
       </div>
 
-      <div className="grid grid-cols-1 gap-3 border-t border-slate-800/80 pt-3.5 md:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 border-t border-slate-800/80 pt-3.5 md:grid-cols-2 lg:grid-cols-5">
         <div className="flex flex-col gap-1.5">
           <span className="flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
             <SlidersHorizontal className="h-3 w-3" />
@@ -133,6 +143,35 @@ export function HumanizerControlsBar({
                 </button>
               )
             )}
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <span className="flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
+            <Cpu className="h-3 w-3" />
+            Model Quality
+          </span>
+          <div className="grid grid-cols-3 rounded-xl border border-slate-800 bg-slate-950 p-0.5">
+            {(
+              [
+                { id: 'default', label: 'Default' },
+                { id: 'pro', label: 'Pro' },
+                { id: 'fast', label: 'Fast' },
+              ] as const
+            ).map((tier) => (
+              <button
+                key={tier.id}
+                type="button"
+                onClick={() => onModelTierChange(tier.id)}
+                className={`rounded-lg py-1 text-xs font-medium transition cursor-pointer ${
+                  modelTier === tier.id
+                    ? 'bg-slate-800 text-white shadow'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {tier.label}
+              </button>
+            ))}
           </div>
         </div>
 
@@ -170,7 +209,7 @@ export function HumanizerControlsBar({
             </span>
             {detectedLanguage && targetLanguage === 'Auto-detect' && (
               <span className="text-[10px] text-sky-400">
-                Detected: {detectedLanguage.name}
+                {detectedLanguage.name}
               </span>
             )}
           </label>
@@ -191,9 +230,21 @@ export function HumanizerControlsBar({
         <div className="flex flex-col justify-end gap-1.5">
           <span className="flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
             <AlignLeft className="h-3 w-3" />
-            Structure Options
+            Editorial & Structure
           </span>
-          <div className="flex flex-wrap items-center gap-3 pt-0.5">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5">
+            <label
+              className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-slate-300"
+              title="Run a second senior copy-editor pass to strip remaining AI clichés, participial tails, and uniform sentence runs"
+            >
+              <input
+                type="checkbox"
+                checked={editorialPolish}
+                onChange={(e) => onEditorialPolishChange(e.target.checked)}
+                className="h-3.5 w-3.5 rounded border-slate-700 bg-slate-900 accent-fuchsia-500"
+              />
+              <span>2-Pass Polish</span>
+            </label>
             <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-slate-300">
               <input
                 type="checkbox"
@@ -201,7 +252,7 @@ export function HumanizerControlsBar({
                 onChange={(e) => onPreserveFormattingChange(e.target.checked)}
                 className="h-3.5 w-3.5 rounded border-slate-700 bg-slate-900 accent-fuchsia-500"
               />
-              <span>Preserve format</span>
+              <span>Format</span>
             </label>
             <label
               className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-slate-300"

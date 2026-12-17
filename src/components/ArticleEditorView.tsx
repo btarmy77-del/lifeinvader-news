@@ -105,9 +105,10 @@ export function ArticleEditorView({
   const [aiBusy, setAiBusy] = useState<string | null>(null);
   const [selectedTone, setSelectedTone] = useState<WritingTone>('Journalistic');
   const [humanizerMode, setHumanizerMode] =
-    useState<HumanizationMode>('professional');
+    useState<HumanizationMode>('news');
   const [humanizerIntensity, setHumanizerIntensity] =
     useState<RewritingIntensity>('balanced');
+  const [humanizerPolish, setHumanizerPolish] = useState<boolean>(true);
   const [humanizerQaSummary, setHumanizerQaSummary] = useState<string | null>(
     null
   );
@@ -332,6 +333,7 @@ export function ArticleEditorView({
       const res = await api.humanizer.humanizeArticle(currentArticle.id, {
         mode: humanizerMode,
         intensity: humanizerIntensity,
+        editorialPolish: humanizerPolish,
         paragraphs: form.paragraphs,
       });
       setCurrentArticle(res.article);
@@ -341,7 +343,7 @@ export function ArticleEditorView({
       }));
       onUpdated(res.article);
       setHumanizerQaSummary(
-        `QA Score: ${res.variation.quality.overallScore}% · Variety: ${res.variation.quality.inputBurstiness} → ${res.variation.quality.outputBurstiness} · Readability: ${res.variation.analysis.readabilityScore}/100`
+        `QA Score: ${res.variation.quality.overallScore}% · Variety: ${res.variation.quality.inputBurstiness} → ${res.variation.quality.outputBurstiness} · AI-pattern risk: ${res.variation.quality.inputAiCadence} → ${res.variation.quality.outputAiCadence} · Readability: ${res.variation.analysis.readabilityScore}/100`
       );
     } catch (err) {
       setSaveError(
@@ -714,6 +716,9 @@ export function ArticleEditorView({
                       Variety: {humanizerAnalysis.burstinessScore}/100
                     </span>
                     <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-300">
+                      AI-pattern risk: {humanizerAnalysis.aiCadenceScore}/100
+                    </span>
+                    <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-300">
                       Readability: {humanizerAnalysis.readabilityScore}/100
                     </span>
                     {humanizerAnalysis.clicheMatches.length > 0 && (
@@ -750,6 +755,16 @@ export function ArticleEditorView({
                     <option value="balanced">Intensity: Balanced</option>
                     <option value="deep">Intensity: Deep</option>
                   </select>
+
+                  <label className="inline-flex items-center gap-1.5 px-2 py-1 text-xs text-slate-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={humanizerPolish}
+                      onChange={(e) => setHumanizerPolish(e.target.checked)}
+                      className="rounded border-slate-700 bg-slate-900 accent-fuchsia-500"
+                    />
+                    2-Pass Polish
+                  </label>
 
                   <button
                     onClick={() => void handleAdvancedHumanize()}

@@ -259,6 +259,7 @@ export const api = {
       payload: {
         mode: HumanizationMode;
         intensity: RewritingIntensity;
+        editorialPolish?: boolean;
         customStyle?: string;
         paragraphs?: string[];
       }

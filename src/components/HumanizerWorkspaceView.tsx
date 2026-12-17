@@ -21,6 +21,7 @@ import { analyzeText } from '../../shared/humanizer/analyzer';
 import { SAMPLE_PRESETS } from '../../shared/humanizer/samples';
 import type {
   HumanizationMode,
+  ModelTier,
   RewritingIntensity,
   VariationResult,
 } from '../../shared/humanizer/types';
@@ -73,9 +74,11 @@ export function HumanizerWorkspaceView({
     initialArticle?.id || ''
   );
 
-  const [mode, setMode] = useState<HumanizationMode>('professional');
+  const [mode, setMode] = useState<HumanizationMode>('news');
   const [customStyle, setCustomStyle] = useState<string>('');
   const [intensity, setIntensity] = useState<RewritingIntensity>('balanced');
+  const [editorialPolish, setEditorialPolish] = useState<boolean>(true);
+  const [modelTier, setModelTier] = useState<ModelTier>('default');
   const [variationsCount, setVariationsCount] = useState<1 | 2 | 3>(1);
   const [preserveFormatting, setPreserveFormatting] = useState<boolean>(true);
   const [paragraphByParagraph, setParagraphByParagraph] =
@@ -172,6 +175,8 @@ export function HumanizerWorkspaceView({
         mode,
         customStyle: mode === 'custom' ? customStyle : undefined,
         intensity,
+        editorialPolish,
+        modelTier,
         preserveFormatting,
         paragraphByParagraph,
         variations: variationsCount,
@@ -215,6 +220,8 @@ export function HumanizerWorkspaceView({
         mode,
         customStyle: mode === 'custom' ? customStyle : undefined,
         intensity,
+        editorialPolish,
+        modelTier,
         preserveFormatting,
         paragraphByParagraph: false,
         variations: 1,
@@ -421,11 +428,18 @@ export function HumanizerWorkspaceView({
 
       <HumanizerControlsBar
         mode={mode}
-        onModeChange={setMode}
+        onModeChange={(nextMode) => {
+          setMode(nextMode);
+          if (nextMode === 'news') setEditorialPolish(true);
+        }}
         customStyle={customStyle}
         onCustomStyleChange={setCustomStyle}
         intensity={intensity}
         onIntensityChange={setIntensity}
+        editorialPolish={editorialPolish}
+        onEditorialPolishChange={setEditorialPolish}
+        modelTier={modelTier}
+        onModelTierChange={setModelTier}
         variations={variationsCount}
         onVariationsChange={setVariationsCount}
         preserveFormatting={preserveFormatting}
@@ -606,6 +620,9 @@ export function HumanizerWorkspaceView({
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="rounded-md bg-slate-900 border border-slate-800 px-2 py-0.5 text-[11px] text-slate-300">
                   Variety: {inputAnalysis.burstinessScore}/100
+                </span>
+                <span className="rounded-md bg-slate-900 border border-slate-800 px-2 py-0.5 text-[11px] text-slate-300">
+                  AI-pattern risk: {inputAnalysis.aiCadenceScore}/100
                 </span>
                 <span className="rounded-md bg-slate-900 border border-slate-800 px-2 py-0.5 text-[11px] text-slate-300">
                   Readability: {inputAnalysis.readabilityScore}/100

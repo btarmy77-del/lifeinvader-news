@@ -46,6 +46,13 @@ export function QualityDrawer({ quality, outputAnalysis }: QualityDrawerProps) {
             {quality.outputBurstiness} ({deltaLabel})
           </span>
 
+          <span
+            className="rounded-full bg-slate-900 px-2.5 py-0.5 text-[11px] font-medium text-slate-300 border border-slate-800"
+            title="Stylistic AI-pattern density (clichés, participial tails, uniform rhythm). Lower is more natural."
+          >
+            AI-pattern risk: {quality.inputAiCadence} → {quality.outputAiCadence}
+          </span>
+
           <span className="rounded-full bg-slate-900 px-2.5 py-0.5 text-[11px] font-medium text-slate-300 border border-slate-800">
             Readability: {outputAnalysis.readabilityScore}/100
           </span>

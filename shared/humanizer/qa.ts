@@ -84,12 +84,24 @@ export function runQualityAssurance(options: {
     },
     {
       id: 'cliches',
-      label: 'AI cliché cleanup',
-      passed: outputAnalysis.clicheMatches.length === 0,
+      label: 'AI cliché & cadence cleanup',
+      passed:
+        outputAnalysis.clicheMatches.length === 0 &&
+        outputAnalysis.participialTails === 0,
       detail:
-        outputAnalysis.clicheMatches.length === 0
-          ? 'No common AI cliché phrases detected.'
-          : `Remaining phrase(s): ${outputAnalysis.clicheMatches.join(', ')}`,
+        outputAnalysis.clicheMatches.length === 0 &&
+        outputAnalysis.participialTails === 0
+          ? `Clean phrasing (stylistic AI-cadence score: ${outputAnalysis.aiCadenceScore}/100).`
+          : [
+              outputAnalysis.clicheMatches.length > 0
+                ? `Clichés: ${outputAnalysis.clicheMatches.join(', ')}`
+                : '',
+              outputAnalysis.participialTails > 0
+                ? `${outputAnalysis.participialTails} participial ", -ing" tail(s)`
+                : '',
+            ]
+              .filter(Boolean)
+              .join(' • '),
     },
   ];
 
@@ -113,6 +125,11 @@ export function runQualityAssurance(options: {
       `Detected remaining generic phrasing: ${outputAnalysis.clicheMatches.join(', ')}`
     );
   }
+  if (outputAnalysis.participialTails > 0) {
+    warnings.push(
+      `Found ${outputAnalysis.participialTails} ", -ing" participial clause tail(s) common in AI drafts.`
+    );
+  }
 
   const passedCount = checks.filter((c) => c.passed).length;
   const overallScore = Math.round((passedCount / checks.length) * 100);
@@ -129,6 +146,8 @@ export function runQualityAssurance(options: {
       inputBurstiness: sourceAnalysis.burstinessScore,
       outputBurstiness: outputAnalysis.burstinessScore,
       burstinessDelta,
+      inputAiCadence: sourceAnalysis.aiCadenceScore,
+      outputAiCadence: outputAnalysis.aiCadenceScore,
       checks,
       warnings,
     },

@@ -1,4 +1,5 @@
 export type HumanizationMode =
+  | 'news'
   | 'casual'
   | 'academic'
   | 'professional'
@@ -8,6 +9,8 @@ export type HumanizationMode =
   | 'custom';
 
 export type RewritingIntensity = 'light' | 'balanced' | 'deep';
+
+export type ModelTier = 'default' | 'pro' | 'fast';
 
 export interface ModeDefinition {
   id: HumanizationMode;
@@ -42,6 +45,9 @@ export interface TextAnalysis {
   readabilityScore: number;
   detectedLanguage: DetectedLanguage;
   clicheMatches: string[];
+  participialTails: number;
+  uniformSentenceRuns: number;
+  aiCadenceScore: number;
   repetitiveOpeners: string[];
   protectedEntities: ProtectedEntities;
 }
@@ -63,6 +69,8 @@ export interface QualityReport {
   inputBurstiness: number;
   outputBurstiness: number;
   burstinessDelta: number;
+  inputAiCadence: number;
+  outputAiCadence: number;
   checks: QualityCheckItem[];
   warnings: string[];
 }
@@ -89,6 +97,8 @@ export interface HumanizeRequestPayload {
   mode: HumanizationMode;
   customStyle?: string;
   intensity: RewritingIntensity;
+  editorialPolish?: boolean;
+  modelTier?: ModelTier;
   preserveFormatting: boolean;
   paragraphByParagraph: boolean;
   variations: 1 | 2 | 3;

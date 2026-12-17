@@ -21,6 +21,7 @@ export const humanizerRouter = Router();
 const humanizeRunSchema = z.object({
   text: z.string().min(1).max(25_000),
   mode: z.enum([
+    'news',
     'casual',
     'academic',
     'professional',
@@ -31,6 +32,8 @@ const humanizeRunSchema = z.object({
   ]),
   customStyle: z.string().max(600).optional(),
   intensity: z.enum(['light', 'balanced', 'deep']),
+  editorialPolish: z.boolean().optional(),
+  modelTier: z.enum(['default', 'pro', 'fast']).optional(),
   preserveFormatting: z.boolean().default(true),
   paragraphByParagraph: z.boolean().default(false),
   variations: z.union([z.literal(1), z.literal(2), z.literal(3)]).default(1),
@@ -76,6 +79,7 @@ humanizerRouter.post(
 const humanizeArticleSchema = z.object({
   mode: z
     .enum([
+      'news',
       'casual',
       'academic',
       'professional',
@@ -84,9 +88,10 @@ const humanizeArticleSchema = z.object({
       'creative',
       'custom',
     ])
-    .default('professional'),
+    .default('news'),
   customStyle: z.string().max(600).optional(),
   intensity: z.enum(['light', 'balanced', 'deep']).default('balanced'),
+  editorialPolish: z.boolean().optional(),
   paragraphs: z.array(z.string()).optional(),
 });
 
@@ -127,6 +132,7 @@ humanizerRouter.post(
             ? parsed.data.customStyle
             : `LifeInvader News editorial voice. Keep strictly ${settings.requiredParagraphs} paragraphs and total length between ${settings.minCharacters} and ${settings.maxCharacters} characters.`,
         intensity: parsed.data.intensity,
+        editorialPolish: parsed.data.editorialPolish ?? true,
         preserveFormatting: true,
         paragraphByParagraph: true,
         variations: 1,

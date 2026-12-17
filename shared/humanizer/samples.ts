@@ -9,6 +9,14 @@ export interface SamplePreset {
 
 export const SAMPLE_PRESETS: SamplePreset[] = [
   {
+    id: 'news',
+    label: 'News Article',
+    recommendedMode: 'news',
+    text: `In a significant development for regional transit, city officials unveiled a $420 million rail expansion plan on Tuesday, marking a major milestone in urban mobility. Moreover, the initiative is poised to serve 85,000 daily commuters across 12 neighborhoods, underscoring the administration's commitment to sustainable infrastructure.
+
+According to Mayor Elena Brooks, construction will begin in October 2026, with completion slated for 2029. "Residents on the east side have waited two decades for reliable service," Brooks said during a press briefing. However, critics raised concerns about rising material costs, leaving final budget approvals uncertain as council hearings continue.`,
+  },
+  {
     id: 'business',
     label: 'Business Memo',
     recommendedMode: 'professional',
@@ -35,7 +43,7 @@ Moreover, dedicating just 15 minutes per day to active listening can significant
   {
     id: 'newsroom',
     label: 'LifeInvader Draft',
-    recommendedMode: 'professional',
+    recommendedMode: 'news',
     text: `In today's fast-paced Los Santos landscape, local businesses along Hawick Avenue play a pivotal role in fostering a sense of community engagement. Moreover, it is important to note that Vinylism Record Store serves as a testament to neighborhood culture.
 
 Additionally, observers noted organized vinyl racks and listening stations inside the storefront during afternoon hours. Furthermore, patrons can explore curated collections without navigating the complexities of online retail.

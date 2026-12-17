@@ -11,6 +11,7 @@ import {
   INTENSITY_GUIDANCE,
 } from '../../shared/humanizer/modes.js';
 import {
+  buildEditorialPolishPrompt,
   buildRepairPrompt,
   buildSingleParagraphPrompt,
   buildStructuredChunkPrompt,
@@ -21,6 +22,7 @@ import { runQualityAssurance } from '../../shared/humanizer/qa.js';
 import type {
   HumanizeRequestPayload,
   HumanizeResponsePayload,
+  ModelTier,
   ParagraphSegment,
   VariationResult,
 } from '../../shared/humanizer/types.js';
@@ -55,10 +57,26 @@ function stripLeadingPrefixIfEchoed(
   return trimmed;
 }
 
+function resolveModelForTier(
+  provider: string,
+  configuredModel: string,
+  tier?: ModelTier
+): string {
+  if (!tier || tier === 'default') return configuredModel;
+  if (provider === 'gemini') {
+    return tier === 'pro' ? 'gemini-3.5-pro' : 'gemini-3.5-flash-lite';
+  }
+  if (provider === 'openai') {
+    return tier === 'pro' ? 'gpt-4.1' : 'gpt-4o-mini';
+  }
+  return configuredModel;
+}
+
 async function completeTextWithConfiguredProvider(params: {
   systemPrompt: string;
   userPrompt: string;
   temperature: number;
+  modelTier?: ModelTier;
 }): Promise<{ text: string; providerId: string; model: string }> {
   const secrets = await getResolvedAISecrets();
   const apiKey =
@@ -75,7 +93,11 @@ async function completeTextWithConfiguredProvider(params: {
   }
 
   if (secrets.provider === 'gemini') {
-    const model = secrets.model || 'gemini-3.5-flash-lite';
+    const model = resolveModelForTier(
+      'gemini',
+      secrets.model || 'gemini-3.5-flash-lite',
+      params.modelTier
+    );
     const text = await callGeminiGenerateContent({
       apiKey,
       model,
@@ -91,7 +113,11 @@ async function completeTextWithConfiguredProvider(params: {
     secrets.provider === 'custom' && secrets.baseUrl
       ? secrets.baseUrl.replace(/\/+$/, '')
       : 'https://api.openai.com/v1';
-  const model = secrets.model || 'gpt-4o';
+  const model = resolveModelForTier(
+    secrets.provider,
+    secrets.model || 'gpt-4o',
+    params.modelTier
+  );
 
   const res = await fetch(`${baseUrl}/chat/completions`, {
     method: 'POST',
@@ -172,6 +198,7 @@ export async function runHumanizerPipeline(
       temperature: clampTemperature(
         modeDef.temperature + intensityDef.tempOffset + 0.05
       ),
+      modelTier: request.modelTier,
     });
 
     const cleanedContent =
@@ -284,6 +311,7 @@ export async function runHumanizerPipeline(
             systemPrompt,
             userPrompt,
             temperature,
+            modelTier: request.modelTier,
           });
           lastProviderInfo = {
             id: completion.providerId,
@@ -311,6 +339,7 @@ export async function runHumanizerPipeline(
             systemPrompt,
             userPrompt,
             temperature,
+            modelTier: request.modelTier,
           });
           lastProviderInfo = {
             id: completion.providerId,
@@ -350,7 +379,7 @@ export async function runHumanizerPipeline(
         }
       }
 
-      const paragraphSegments: ParagraphSegment[] = blocks.map((block) => {
+      let paragraphSegments: ParagraphSegment[] = blocks.map((block) => {
         const rewrittenContent =
           block.type === 'code'
             ? block.content
@@ -364,6 +393,72 @@ export async function runHumanizerPipeline(
           prefix: block.prefix,
         };
       });
+
+      const shouldEditorialPolish =
+        request.editorialPolish ??
+        (request.mode === 'news' || request.intensity === 'deep');
+
+      // Pass 2: Senior Copy-Editor rhythm & anti-AI cadence polish across chunks
+      if (shouldEditorialPolish && editableBlocks.length > 0) {
+        try {
+          const pass1EditableBlocks: ParsedBlock[] = paragraphSegments
+            .filter((seg) => seg.type !== 'code')
+            .map((seg) => ({
+              index: seg.index,
+              raw: seg.rewritten,
+              content: seg.rewritten,
+              type: seg.type,
+              prefix: seg.prefix,
+            }));
+
+          const polishChunks = planDocumentChunks(pass1EditableBlocks);
+          const polishedMap = new Map<number, string>();
+
+          for (const pChunk of polishChunks) {
+            const pText = pChunk.blocks.map((b) => b.content).join('\n\n');
+            const draftAnalysis = analyzeText(pText);
+
+            const polishCompletion = await completeTextWithConfiguredProvider({
+              systemPrompt,
+              userPrompt: buildEditorialPolishPrompt({
+                blocks: pChunk.blocks,
+                draftAnalysis,
+                mode: request.mode,
+                targetLanguage: effectiveLanguage,
+              }),
+              temperature: clampTemperature(temperature + 0.04),
+              modelTier: request.modelTier,
+            });
+
+            const parsedPolished = parseTaggedBlocks(
+              polishCompletion.text,
+              pChunk.blocks
+            );
+
+            for (const block of pChunk.blocks) {
+              const polishedVal = parsedPolished.get(block.index);
+              if (polishedVal) {
+                polishedMap.set(
+                  block.index,
+                  stripLeadingPrefixIfEchoed(polishedVal, block)
+                );
+              }
+            }
+          }
+
+          if (polishedMap.size > 0) {
+            paragraphSegments = paragraphSegments.map((seg) => ({
+              ...seg,
+              rewritten:
+                seg.type === 'code'
+                  ? seg.rewritten
+                  : polishedMap.get(seg.index) ?? seg.rewritten,
+            }));
+          }
+        } catch {
+          // Non-fatal: keep Pass 1 output if polish pass fails transiently
+        }
+      }
 
       let fullOutputText = request.preserveFormatting
         ? reconstructFormattedText(
@@ -399,6 +494,7 @@ export async function runHumanizerPipeline(
               targetLanguage: effectiveLanguage,
             }),
             temperature: clampTemperature(temperature - 0.15),
+            modelTier: request.modelTier,
           });
 
           const repairedText = repairCompletion.text
