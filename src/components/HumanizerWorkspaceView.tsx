@@ -94,6 +94,7 @@ export function HumanizerWorkspaceView({
   const [copied, setCopied] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [needsConfig, setNeedsConfig] = useState<boolean>(false);
+  const [humanizerAiEnabled, setHumanizerAiEnabled] = useState<boolean>(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [lastMeta, setLastMeta] = useState<{
     providerModel: string;
@@ -120,6 +121,13 @@ export function HumanizerWorkspaceView({
       present: next,
       future: [],
     }));
+  }, []);
+
+  useEffect(() => {
+    api.humanizer
+      .status()
+      .then((res) => setHumanizerAiEnabled(res.aiEnabled))
+      .catch(() => setHumanizerAiEnabled(false));
   }, []);
 
   useEffect(() => {
@@ -407,7 +415,23 @@ export function HumanizerWorkspaceView({
         </div>
       </div>
 
-      {!aiReady && (
+      {!humanizerAiEnabled && (
+        <div className="p-4 rounded-2xl bg-sky-500/10 border border-sky-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="text-xs text-sky-100">
+            <div className="font-semibold text-sm text-sky-200">
+              AI Humanizer Rewriting Stopped (Zero-Token Mode)
+            </div>
+            <p className="text-sky-200/80 mt-0.5">
+              AI rewriting calls are disabled so the Humanizer uses{' '}
+              <strong>0 API tokens</strong>. Offline text analysis (Variety,
+              AI-pattern risk, Readability, AI cliché detection) still works
+              locally with zero API usage.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {!aiReady && humanizerAiEnabled && (
         <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start gap-3">
             <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
@@ -671,7 +695,7 @@ export function HumanizerWorkspaceView({
               <button
                 type="button"
                 onClick={() => void handleHumanize()}
-                disabled={isLoading || !inputText.trim()}
+                disabled={!humanizerAiEnabled || isLoading || !inputText.trim()}
                 className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-slate-300 hover:bg-slate-800 disabled:opacity-35 cursor-pointer"
               >
                 <RefreshCw
@@ -848,10 +872,15 @@ export function HumanizerWorkspaceView({
         <button
           type="button"
           onClick={() => void handleHumanize()}
-          disabled={isLoading || !inputText.trim()}
+          disabled={!humanizerAiEnabled || isLoading || !inputText.trim()}
           className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-fuchsia-600 via-purple-600 to-sky-600 hover:brightness-110 text-white text-sm font-bold shadow-lg shadow-purple-900/30 disabled:opacity-50 cursor-pointer"
         >
-          {isLoading ? (
+          {!humanizerAiEnabled ? (
+            <>
+              <Wand2 className="w-4 h-4" />
+              AI Humanizer Stopped (0 Tokens Used)
+            </>
+          ) : isLoading ? (
             <>
               <Loader2 className="w-4 h-4 animate-spin" />
               Humanizing...

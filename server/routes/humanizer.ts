@@ -12,11 +12,16 @@ import {
   updateArticleRecord,
 } from '../services/articleService.js';
 import { getPublicSettings } from '../services/settingsService.js';
+import { envConfig } from '../config.js';
 import { parseFormattingBlocks } from '../../shared/humanizer/analyzer.js';
 import { splitParagraphs, validateArticle } from '../../shared/validation.js';
 import { logActivity } from '../db/index.js';
 
 export const humanizerRouter = Router();
+
+humanizerRouter.get('/status', requireAuth, (_req, res) => {
+  res.json({ aiEnabled: envConfig.humanizerAiEnabled });
+});
 
 const humanizeRunSchema = z.object({
   text: z.string().min(1).max(25_000),
@@ -48,6 +53,14 @@ humanizerRouter.post(
   requireAuth,
   async (req: AuthenticatedRequest, res) => {
     try {
+      if (!envConfig.humanizerAiEnabled) {
+        res.status(403).json({
+          error:
+            'AI Humanizer is stopped to prevent API token usage. Offline analyzer & diff tools remain active with zero tokens.',
+          humanizerDisabled: true,
+        });
+        return;
+      }
       const parsed = humanizeRunSchema.safeParse(req.body);
       if (!parsed.success) {
         res.status(400).json({
@@ -100,6 +113,14 @@ humanizerRouter.post(
   requireAuth,
   async (req: AuthenticatedRequest, res) => {
     try {
+      if (!envConfig.humanizerAiEnabled) {
+        res.status(403).json({
+          error:
+            'AI Humanizer is stopped to prevent API token usage.',
+          humanizerDisabled: true,
+        });
+        return;
+      }
       const id = String(req.params.id);
       const article = await getArticleById(id);
       if (!article) {

@@ -31,11 +31,6 @@ import {
   validateRadioSummary,
 } from '../../shared/validation';
 import { analyzeText } from '../../shared/humanizer/analyzer';
-import { MODE_LIST } from '../../shared/humanizer/modes';
-import type {
-  HumanizationMode,
-  RewritingIntensity,
-} from '../../shared/humanizer/types';
 import { api } from '../lib/api';
 import { ArticlePreviewModal } from './ArticlePreviewPanel';
 
@@ -104,14 +99,6 @@ export function ArticleEditorView({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [aiBusy, setAiBusy] = useState<string | null>(null);
   const [selectedTone, setSelectedTone] = useState<WritingTone>('Journalistic');
-  const [humanizerMode, setHumanizerMode] =
-    useState<HumanizationMode>('news');
-  const [humanizerIntensity, setHumanizerIntensity] =
-    useState<RewritingIntensity>('balanced');
-  const [humanizerPolish, setHumanizerPolish] = useState<boolean>(true);
-  const [humanizerQaSummary, setHumanizerQaSummary] = useState<string | null>(
-    null
-  );
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const replaceImgRef = useRef<HTMLInputElement | null>(null);
   const autosaveTimerRef = useRef<number | null>(null);
@@ -322,37 +309,6 @@ export function ArticleEditorView({
     () => analyzeText(form.paragraphs.join('\n\n')),
     [form.paragraphs]
   );
-
-  async function handleAdvancedHumanize() {
-    setAiBusy(
-      `Running Advanced AI Humanizer (${humanizerMode} · ${humanizerIntensity})...`
-    );
-    setSaveError(null);
-    setHumanizerQaSummary(null);
-    try {
-      const res = await api.humanizer.humanizeArticle(currentArticle.id, {
-        mode: humanizerMode,
-        intensity: humanizerIntensity,
-        editorialPolish: humanizerPolish,
-        paragraphs: form.paragraphs,
-      });
-      setCurrentArticle(res.article);
-      commitChange((prev) => ({
-        ...prev,
-        paragraphs: [...res.article.paragraphs],
-      }));
-      onUpdated(res.article);
-      setHumanizerQaSummary(
-        `QA Score: ${res.variation.quality.overallScore}% · Variety: ${res.variation.quality.inputBurstiness} → ${res.variation.quality.outputBurstiness} · AI-pattern risk: ${res.variation.quality.inputAiCadence} → ${res.variation.quality.outputAiCadence} · Readability: ${res.variation.analysis.readabilityScore}/100`
-      );
-    } catch (err) {
-      setSaveError(
-        err instanceof Error ? err.message : 'Advanced humanization failed.'
-      );
-    } finally {
-      setAiBusy(null);
-    }
-  }
 
   async function handleRegenerateRadio() {
     setAiBusy('Regenerating LifeInvader radio summary...');
@@ -704,92 +660,28 @@ export function ArticleEditorView({
                 </button>
               </div>
 
-              {/* Advanced AI Humanizer Integration */}
-              <div className="pt-3 border-t border-slate-800/80 space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="text-xs font-semibold text-sky-300 flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 text-sky-400" />
-                    Advanced AI Humanizer
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                    <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-300">
-                      Variety: {humanizerAnalysis.burstinessScore}/100
-                    </span>
-                    <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-300">
-                      AI-pattern risk: {humanizerAnalysis.aiCadenceScore}/100
-                    </span>
-                    <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-300">
-                      Readability: {humanizerAnalysis.readabilityScore}/100
-                    </span>
-                    {humanizerAnalysis.clicheMatches.length > 0 && (
-                      <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-amber-300">
-                        {humanizerAnalysis.clicheMatches.length} AI cliché(s)
-                      </span>
-                    )}
-                  </div>
+              {/* Zero-Token Offline Cadence & Readability Telemetry */}
+              <div className="pt-3 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs font-semibold text-sky-300 flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-sky-400" />
+                  Offline Writing Metrics (0 API Tokens)
                 </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <select
-                    value={humanizerMode}
-                    onChange={(e) =>
-                      setHumanizerMode(e.target.value as HumanizationMode)
-                    }
-                    className="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-slate-200"
-                  >
-                    {MODE_LIST.filter((m) => m.id !== 'custom').map((m) => (
-                      <option key={m.id} value={m.id}>
-                        Mode: {m.label}
-                      </option>
-                    ))}
-                  </select>
-
-                  <select
-                    value={humanizerIntensity}
-                    onChange={(e) =>
-                      setHumanizerIntensity(e.target.value as RewritingIntensity)
-                    }
-                    className="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-slate-200"
-                  >
-                    <option value="light">Intensity: Light</option>
-                    <option value="balanced">Intensity: Balanced</option>
-                    <option value="deep">Intensity: Deep</option>
-                  </select>
-
-                  <label className="inline-flex items-center gap-1.5 px-2 py-1 text-xs text-slate-300 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={humanizerPolish}
-                      onChange={(e) => setHumanizerPolish(e.target.checked)}
-                      className="rounded border-slate-700 bg-slate-900 accent-fuchsia-500"
-                    />
-                    2-Pass Polish
-                  </label>
-
-                  <button
-                    onClick={() => void handleAdvancedHumanize()}
-                    disabled={Boolean(aiBusy)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-sky-600 to-purple-600 hover:brightness-110 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
-                  >
-                    <Wand2 className="w-3.5 h-3.5" />
-                    Humanize 4 Paragraphs
-                  </button>
-
-                  {onOpenHumanizer && (
-                    <button
-                      onClick={() => onOpenHumanizer(livePreviewArticle)}
-                      className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs text-sky-300 cursor-pointer"
-                    >
-                      Open in Humanizer Studio
-                    </button>
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-300">
+                    Variety: {humanizerAnalysis.burstinessScore}/100
+                  </span>
+                  <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-300">
+                    AI-pattern risk: {humanizerAnalysis.aiCadenceScore}/100
+                  </span>
+                  <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-300">
+                    Readability: {humanizerAnalysis.readabilityScore}/100
+                  </span>
+                  {humanizerAnalysis.clicheMatches.length > 0 && (
+                    <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-amber-300">
+                      {humanizerAnalysis.clicheMatches.length} AI cliché(s)
+                    </span>
                   )}
                 </div>
-
-                {humanizerQaSummary && (
-                  <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/35 text-[11px] text-emerald-200">
-                    {humanizerQaSummary}
-                  </div>
-                )}
               </div>
             </div>
 

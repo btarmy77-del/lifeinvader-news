@@ -37,4 +37,5 @@ export const envConfig = {
   openaiApiKey: process.env.OPENAI_API_KEY?.trim() || '',
   openaiModel: process.env.OPENAI_MODEL?.trim() || 'gpt-4o',
   aiBaseUrl: process.env.AI_BASE_URL?.trim() || '',
+  humanizerAiEnabled: process.env.HUMANIZER_AI_ENABLED === 'true',
 };

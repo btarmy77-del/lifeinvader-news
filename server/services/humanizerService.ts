@@ -27,6 +27,7 @@ import type {
   VariationResult,
 } from '../../shared/humanizer/types.js';
 import { getResolvedAISecrets } from './settingsService.js';
+import { envConfig } from '../config.js';
 import {
   AIConfigurationError,
   callGeminiGenerateContent,
@@ -154,6 +155,11 @@ async function completeTextWithConfiguredProvider(params: {
 export async function runHumanizerPipeline(
   request: HumanizeRequestPayload
 ): Promise<HumanizeResponsePayload> {
+  if (!envConfig.humanizerAiEnabled) {
+    throw new Error(
+      'AI Humanizer is paused to prevent API token usage. Set HUMANIZER_AI_ENABLED=true to re-enable.'
+    );
+  }
   const startedAt = Date.now();
   const inputAnalysis = analyzeText(request.text);
   const detectedLanguage = inputAnalysis.detectedLanguage;

@@ -249,6 +249,7 @@ export const api = {
   },
 
   humanizer: {
+    status: () => request<{ aiEnabled: boolean }>('/api/humanizer/status'),
     run: (payload: HumanizeRequestPayload) =>
       request<HumanizeResponsePayload>('/api/humanizer/run', {
         method: 'POST',
