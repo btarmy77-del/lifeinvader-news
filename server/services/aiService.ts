@@ -159,7 +159,7 @@ async function callAIModel(params: {
   if (secrets.provider === 'gemini') {
     return callGeminiGenerateContent({
       apiKey,
-      model: secrets.model || 'gemini-2.5-flash',
+      model: secrets.model || 'gemini-3.5-flash-lite',
       systemPrompt: params.systemPrompt,
       userPrompt: params.userPrompt,
       temperature,

@@ -33,7 +33,7 @@ export const envConfig = {
     | 'openai'
     | 'custom',
   geminiApiKey: process.env.GEMINI_API_KEY?.trim() || '',
-  geminiModel: process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash',
+  geminiModel: process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite',
   openaiApiKey: process.env.OPENAI_API_KEY?.trim() || '',
   openaiModel: process.env.OPENAI_MODEL?.trim() || 'gpt-4o',
   aiBaseUrl: process.env.AI_BASE_URL?.trim() || '',

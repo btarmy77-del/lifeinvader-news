@@ -192,7 +192,7 @@ export function SettingsView({
                 onChange={(e) => {
                   const p = e.target.value as AIProvider;
                   setAiProvider(p);
-                  if (p === 'gemini') setAiModel('gemini-2.5-flash');
+                  if (p === 'gemini') setAiModel('gemini-3.5-flash-lite');
                   if (p === 'openai') setAiModel('gpt-4o');
                 }}
                 className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-xs text-white"
@@ -211,7 +211,7 @@ export function SettingsView({
                 type="text"
                 value={aiModel}
                 onChange={(e) => setAiModel(e.target.value)}
-                placeholder="gemini-2.5-flash or gpt-4o"
+                placeholder="gemini-3.5-flash-lite or gpt-4o"
                 className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-xs text-white font-mono-code"
               />
             </div>

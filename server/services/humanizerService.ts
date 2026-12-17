@@ -75,7 +75,7 @@ async function completeTextWithConfiguredProvider(params: {
   }
 
   if (secrets.provider === 'gemini') {
-    const model = secrets.model || 'gemini-2.5-flash';
+    const model = secrets.model || 'gemini-3.5-flash-lite';
     const text = await callGeminiGenerateContent({
       apiKey,
       model,
