@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: lifeinvader-news
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "3001"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: SETTINGS_ENCRYPTION_KEY
+        generateValue: true
+      - key: AI_PROVIDER
+        value: openai
+      - key: OPENAI_MODEL
+        value: gpt-4o
+      - key: SUPABASE_STORAGE_BUCKET
+        value: lifeinvader-media
+      # Add these later in Render Dashboard -> Environment (or Settings UI for AI keys):
+      # OPENAI_API_KEY, GEMINI_API_KEY, DATABASE_URL, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, PERSISTENT_DIR
