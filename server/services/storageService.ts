@@ -80,6 +80,8 @@ export async function processAndStoreImage(params: {
   let url = `/uploads/images/${fileName}`;
   let thumbnailUrl = `/uploads/thumbs/${thumbName}`;
   let storageProvider: 'local' | 'supabase' = 'local';
+  let imageBase64: string | null = null;
+  let thumbBase64: string | null = null;
 
   if (useSupabaseStorage()) {
     url = await uploadToSupabase(`images/${fileName}`, optimizedBuffer, 'image/webp');
@@ -89,6 +91,12 @@ export async function processAndStoreImage(params: {
       'image/webp'
     );
     storageProvider = 'supabase';
+  } else if (db.backend === 'postgres') {
+    // Persist optimized WebP binaries in Postgres when no external object store is configured
+    imageBase64 = optimizedBuffer.toString('base64');
+    thumbBase64 = thumbBuffer.toString('base64');
+    url = `/api/media/${id}/image`;
+    thumbnailUrl = `/api/media/${id}/thumb`;
   }
 
   const now = new Date().toISOString();
@@ -96,8 +104,8 @@ export async function processAndStoreImage(params: {
   const height = optimizedMeta.height || metadata.height || 0;
 
   await db.run(
-    `INSERT INTO media_assets (id, original_name, mime_type, size_bytes, width, height, url, thumbnail_url, storage_provider, file_path, created_by, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO media_assets (id, original_name, mime_type, size_bytes, width, height, url, thumbnail_url, storage_provider, file_path, image_base64, thumb_base64, created_by, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       params.originalName,
@@ -109,6 +117,8 @@ export async function processAndStoreImage(params: {
       thumbnailUrl,
       storageProvider,
       localImagePath,
+      imageBase64,
+      thumbBase64,
       params.createdBy,
       now,
     ]
@@ -144,6 +154,8 @@ export async function getMediaBuffer(mediaId: string): Promise<{
     thumbnail_url: string;
     storage_provider: 'local' | 'supabase';
     file_path: string;
+    image_base64: string | null;
+    thumb_base64: string | null;
     created_at: string;
   }>('SELECT * FROM media_assets WHERE id = ?', [mediaId]);
 
@@ -152,6 +164,8 @@ export async function getMediaBuffer(mediaId: string): Promise<{
   let buffer: Buffer;
   if (fs.existsSync(row.file_path)) {
     buffer = await fs.promises.readFile(row.file_path);
+  } else if (row.image_base64) {
+    buffer = Buffer.from(row.image_base64, 'base64');
   } else if (row.url.startsWith('http')) {
     const res = await fetch(row.url);
     if (!res.ok) throw new Error('Failed to fetch media asset from remote storage');
@@ -176,4 +190,50 @@ export async function getMediaBuffer(mediaId: string): Promise<{
     buffer,
     mimeType: row.mime_type,
   };
+}
+
+export async function getMediaBinary(
+  mediaId: string,
+  variant: 'image' | 'thumb'
+): Promise<{ buffer: Buffer; mimeType: string } | null> {
+  const row = await db.get<{
+    mime_type: string;
+    file_path: string;
+    image_base64: string | null;
+    thumb_base64: string | null;
+  }>(
+    'SELECT mime_type, file_path, image_base64, thumb_base64 FROM media_assets WHERE id = ?',
+    [mediaId]
+  );
+  if (!row) return null;
+
+  if (variant === 'thumb') {
+    const thumbPath = path.join(THUMBS_DIR, `${mediaId}_thumb.webp`);
+    if (fs.existsSync(thumbPath)) {
+      return {
+        buffer: await fs.promises.readFile(thumbPath),
+        mimeType: row.mime_type,
+      };
+    }
+    if (row.thumb_base64) {
+      return {
+        buffer: Buffer.from(row.thumb_base64, 'base64'),
+        mimeType: row.mime_type,
+      };
+    }
+  }
+
+  if (fs.existsSync(row.file_path)) {
+    return {
+      buffer: await fs.promises.readFile(row.file_path),
+      mimeType: row.mime_type,
+    };
+  }
+  if (row.image_base64) {
+    return {
+      buffer: Buffer.from(row.image_base64, 'base64'),
+      mimeType: row.mime_type,
+    };
+  }
+  return null;
 }

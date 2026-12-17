@@ -4,7 +4,10 @@ import {
   requireAuth,
   type AuthenticatedRequest,
 } from '../middleware/auth.js';
-import { processAndStoreImage } from '../services/storageService.js';
+import {
+  getMediaBinary,
+  processAndStoreImage,
+} from '../services/storageService.js';
 import { db, logActivity } from '../db/index.js';
 
 export const mediaRouter = Router();
@@ -107,6 +110,24 @@ mediaRouter.get('/', requireAuth, async (_req, res) => {
   } catch (err) {
     res.status(500).json({
       error: err instanceof Error ? err.message : 'Failed to load media.',
+    });
+  }
+});
+
+mediaRouter.get('/:id/:variant', requireAuth, async (req, res) => {
+  try {
+    const variant = req.params.variant === 'thumb' ? 'thumb' : 'image';
+    const media = await getMediaBinary(String(req.params.id), variant);
+    if (!media) {
+      res.status(404).json({ error: 'Image not found.' });
+      return;
+    }
+    res.setHeader('Content-Type', media.mimeType);
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    res.send(media.buffer);
+  } catch (err) {
+    res.status(500).json({
+      error: err instanceof Error ? err.message : 'Failed to read image.',
     });
   }
 });

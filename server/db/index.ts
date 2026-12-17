@@ -113,6 +113,8 @@ class DatabaseClient {
         thumbnail_url TEXT NOT NULL,
         storage_provider TEXT NOT NULL DEFAULT 'local',
         file_path TEXT NOT NULL,
+        image_base64 TEXT,
+        thumb_base64 TEXT,
         created_by TEXT,
         created_at TEXT NOT NULL
       )`,
@@ -157,6 +159,26 @@ class DatabaseClient {
 
     for (const stmt of schemaStatements) {
       await this.run(stmt);
+    }
+
+    // Backfill image_base64 / thumb_base64 columns on existing databases
+    if (this.backend === 'postgres') {
+      await this.run(
+        'ALTER TABLE media_assets ADD COLUMN IF NOT EXISTS image_base64 TEXT'
+      );
+      await this.run(
+        'ALTER TABLE media_assets ADD COLUMN IF NOT EXISTS thumb_base64 TEXT'
+      );
+    } else if (this.sqlite) {
+      const cols = this.sqlite
+        .prepare('PRAGMA table_info(media_assets)')
+        .all() as Array<{ name: string }>;
+      if (!cols.some((c) => c.name === 'image_base64')) {
+        this.sqlite.exec('ALTER TABLE media_assets ADD COLUMN image_base64 TEXT');
+      }
+      if (!cols.some((c) => c.name === 'thumb_base64')) {
+        this.sqlite.exec('ALTER TABLE media_assets ADD COLUMN thumb_base64 TEXT');
+      }
     }
 
     // Ensure sequential article counter starts at 0 (next will be LI-0001),
