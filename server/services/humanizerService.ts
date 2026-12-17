@@ -64,7 +64,7 @@ function resolveModelForTier(
 ): string {
   if (!tier || tier === 'default') return configuredModel;
   if (provider === 'gemini') {
-    return tier === 'pro' ? 'gemini-3.5-pro' : 'gemini-3.5-flash-lite';
+    return tier === 'pro' ? 'gemini-3.6-flash' : 'gemini-3.5-flash-lite';
   }
   if (provider === 'openai') {
     return tier === 'pro' ? 'gpt-4.1' : 'gpt-4o-mini';

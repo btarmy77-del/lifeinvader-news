@@ -59,6 +59,16 @@ function extractJsonObject(raw: string): unknown {
   }
 }
 
+const GEMINI_FALLBACK_MODELS = [
+  'gemini-3.6-flash',
+  'gemini-3.5-flash-lite',
+  'gemini-2.5-flash-lite',
+];
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 export async function callGeminiGenerateContent(params: {
   apiKey: string;
   model: string;
@@ -91,48 +101,76 @@ export async function callGeminiGenerateContent(params: {
     generationConfig,
   });
 
-  const encodedModel = encodeURIComponent(params.model);
-  const endpoints = params.apiKey.startsWith('AQ.')
-    ? [
-        `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodedModel}:generateContent`,
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodedModel}:generateContent`,
-      ]
-    : [
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodedModel}:generateContent`,
-      ];
+  const candidateModels = Array.from(
+    new Set([params.model, ...GEMINI_FALLBACK_MODELS])
+  );
 
   let lastError = 'Gemini API request failed.';
-  for (const url of endpoints) {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': params.apiKey,
-      },
-      body,
-    });
 
-    const data = (await res.json().catch(() => ({}))) as {
-      error?: { message?: string };
-      candidates?: Array<{
-        content?: { parts?: Array<{ text?: string }> };
-      }>;
-    };
+  for (let mIdx = 0; mIdx < candidateModels.length; mIdx++) {
+    const candidateModel = candidateModels[mIdx];
+    const encodedModel = encodeURIComponent(candidateModel);
+    const endpoints = params.apiKey.startsWith('AQ.')
+      ? [
+          `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodedModel}:generateContent`,
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodedModel}:generateContent`,
+        ]
+      : [
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodedModel}:generateContent`,
+        ];
 
-    if (res.ok) {
-      const text = data.candidates?.[0]?.content?.parts
-        ?.map((p) => p.text || '')
-        .join('')
-        .trim();
-      if (!text) {
-        throw new Error('Gemini returned an empty response.');
+    const maxAttempts = mIdx === 0 ? 2 : 1;
+    let shouldTryNextModel = false;
+
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      if (attempt > 0) {
+        await delay(1300);
       }
-      return text;
-    }
 
-    lastError = `Gemini API error (${res.status}): ${
-      data.error?.message || res.statusText
-    }`;
+      for (const url of endpoints) {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': params.apiKey,
+          },
+          body,
+        });
+
+        const data = (await res.json().catch(() => ({}))) as {
+          error?: { message?: string };
+          candidates?: Array<{
+            content?: { parts?: Array<{ text?: string }> };
+          }>;
+        };
+
+        if (res.ok) {
+          const text = data.candidates?.[0]?.content?.parts
+            ?.map((p) => p.text || '')
+            .join('')
+            .trim();
+          if (!text) {
+            throw new Error('Gemini returned an empty response.');
+          }
+          return text;
+        }
+
+        lastError = `Gemini API error (${res.status}): ${
+          data.error?.message || res.statusText
+        }`;
+
+        if (res.status === 503 || res.status === 429 || res.status === 404) {
+          shouldTryNextModel = true;
+        } else if (res.status === 401 || res.status === 403) {
+          // Only stop immediately on auth failure after trying both AQ endpoints
+          continue;
+        }
+      }
+
+      if (!shouldTryNextModel) {
+        throw new Error(lastError);
+      }
+    }
   }
 
   throw new Error(lastError);
