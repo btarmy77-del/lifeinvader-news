@@ -102,6 +102,27 @@ export function SettingsView({
     }
   }
 
+  async function handleClearKey(
+    field: 'geminiApiKey' | 'openaiApiKey' | 'customApiKey'
+  ) {
+    setSaving(true);
+    setSaveMessage(null);
+    try {
+      const res = await api.settings.update({ [field]: '' });
+      onSettingsUpdated(res.settings);
+      if (field === 'geminiApiKey') setGeminiApiKey('');
+      if (field === 'openaiApiKey') setOpenaiApiKey('');
+      if (field === 'customApiKey') setCustomApiKey('');
+      setSaveMessage('API key removed from saved server settings.');
+    } catch (err) {
+      setSaveMessage(
+        err instanceof Error ? err.message : 'Failed to remove API key.'
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function handleTestAI() {
     setTesting(true);
     setTestResult(null);
@@ -240,13 +261,25 @@ export function SettingsView({
             </div>
 
             <div>
-              <div className="flex justify-between text-[11px] mb-1">
+              <div className="flex justify-between items-center text-[11px] mb-1">
                 <span className="text-slate-400">Gemini API Key</span>
-                <span className="font-mono-code text-emerald-300">
-                  {settings.hasGeminiKey
-                    ? `Configured (${settings.maskedGeminiKey})`
-                    : 'Not set'}
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono-code text-emerald-300">
+                    {settings.hasGeminiKey
+                      ? `Configured (${settings.maskedGeminiKey})`
+                      : 'Not set'}
+                  </span>
+                  {settings.hasGeminiKey && (
+                    <button
+                      type="button"
+                      onClick={() => void handleClearKey('geminiApiKey')}
+                      disabled={saving}
+                      className="text-rose-400 hover:text-rose-300 underline cursor-pointer disabled:opacity-50"
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
               </div>
               <input
                 type="password"
@@ -258,13 +291,25 @@ export function SettingsView({
             </div>
 
             <div>
-              <div className="flex justify-between text-[11px] mb-1">
+              <div className="flex justify-between items-center text-[11px] mb-1">
                 <span className="text-slate-400">OpenAI API Key</span>
-                <span className="font-mono-code text-emerald-300">
-                  {settings.hasOpenAIKey
-                    ? `Configured (${settings.maskedOpenAIKey})`
-                    : 'Not set'}
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono-code text-emerald-300">
+                    {settings.hasOpenAIKey
+                      ? `Configured (${settings.maskedOpenAIKey})`
+                      : 'Not set'}
+                  </span>
+                  {settings.hasOpenAIKey && (
+                    <button
+                      type="button"
+                      onClick={() => void handleClearKey('openaiApiKey')}
+                      disabled={saving}
+                      className="text-rose-400 hover:text-rose-300 underline cursor-pointer disabled:opacity-50"
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
               </div>
               <input
                 type="password"
@@ -277,13 +322,25 @@ export function SettingsView({
 
             {aiProvider === 'custom' && (
               <div>
-                <div className="flex justify-between text-[11px] mb-1">
+                <div className="flex justify-between items-center text-[11px] mb-1">
                   <span className="text-slate-400">Custom Provider API Key</span>
-                  <span className="font-mono-code text-emerald-300">
-                    {settings.hasCustomKey
-                      ? `Configured (${settings.maskedCustomKey})`
-                      : 'Not set'}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono-code text-emerald-300">
+                      {settings.hasCustomKey
+                        ? `Configured (${settings.maskedCustomKey})`
+                        : 'Not set'}
+                    </span>
+                    {settings.hasCustomKey && (
+                      <button
+                        type="button"
+                        onClick={() => void handleClearKey('customApiKey')}
+                        disabled={saving}
+                        className="text-rose-400 hover:text-rose-300 underline cursor-pointer disabled:opacity-50"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
                 </div>
                 <input
                   type="password"
