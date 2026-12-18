@@ -136,6 +136,7 @@ class DatabaseClient {
         ai_analysis_notes TEXT,
         radio_headline TEXT NOT NULL,
         radio_summary_body TEXT NOT NULL,
+        radio_link TEXT NOT NULL DEFAULT '',
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
         published_at TEXT,
@@ -169,6 +170,9 @@ class DatabaseClient {
       await this.run(
         'ALTER TABLE media_assets ADD COLUMN IF NOT EXISTS thumb_base64 TEXT'
       );
+      await this.run(
+        "ALTER TABLE articles ADD COLUMN IF NOT EXISTS radio_link TEXT NOT NULL DEFAULT ''"
+      );
     } else if (this.sqlite) {
       const cols = this.sqlite
         .prepare('PRAGMA table_info(media_assets)')
@@ -178,6 +182,14 @@ class DatabaseClient {
       }
       if (!cols.some((c) => c.name === 'thumb_base64')) {
         this.sqlite.exec('ALTER TABLE media_assets ADD COLUMN thumb_base64 TEXT');
+      }
+      const artCols = this.sqlite
+        .prepare('PRAGMA table_info(articles)')
+        .all() as Array<{ name: string }>;
+      if (!artCols.some((c) => c.name === 'radio_link')) {
+        this.sqlite.exec(
+          "ALTER TABLE articles ADD COLUMN radio_link TEXT NOT NULL DEFAULT ''"
+        );
       }
     }
 
@@ -288,6 +300,24 @@ class DatabaseClient {
       return `LI-${String(nextVal).padStart(4, '0')}`;
     }
     throw new Error('Database not initialized');
+  }
+
+  public async syncCounterAtLeast(minValue: number): Promise<void> {
+    if (minValue <= 0) return;
+    if (this.backend === 'sqlite' && this.sqlite) {
+      this.sqlite
+        .prepare(
+          'UPDATE counters SET value = MAX(value, ?) WHERE key = ?'
+        )
+        .run(minValue, 'article_number');
+      return;
+    }
+    if (this.pgPool) {
+      await this.pgPool.query(
+        `UPDATE counters SET value = GREATEST(value, $1) WHERE key = 'article_number'`,
+        [minValue]
+      );
+    }
   }
 }
 

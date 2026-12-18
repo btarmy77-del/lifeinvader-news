@@ -25,6 +25,7 @@ interface ArticleLibraryViewProps {
   settings: AppSettings;
   onOpenEditor: (article: Article) => void;
   onRefresh: () => void;
+  onDeleted?: (id: string) => void;
 }
 
 export function ArticleLibraryView({
@@ -32,6 +33,7 @@ export function ArticleLibraryView({
   settings,
   onOpenEditor,
   onRefresh,
+  onDeleted,
 }: ArticleLibraryViewProps) {
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('All');
@@ -123,7 +125,11 @@ export function ArticleLibraryView({
     setBusyId(art.id);
     try {
       await api.articles.delete(art.id);
-      onRefresh();
+      if (onDeleted) {
+        onDeleted(art.id);
+      } else {
+        onRefresh();
+      }
     } finally {
       setBusyId(null);
     }

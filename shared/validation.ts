@@ -77,6 +77,7 @@ export function countWords(text: string): number {
 export function buildRadioBroadcast(params: {
   headline: string;
   summaryBody: string;
+  radioLink?: string;
   reporterName?: string;
   introTemplate?: string;
   creditTemplate?: string;
@@ -91,6 +92,7 @@ export function buildRadioBroadcast(params: {
   const closing = (params.closingTemplate || DEFAULT_RADIO_CLOSING).trim();
   const headline = params.headline.trim();
   const summary = params.summaryBody.trim();
+  const linkLine = params.radioLink?.trim() ? `🔗 ${params.radioLink.trim()}` : '';
 
   if (params.markdown) {
     return [
@@ -98,11 +100,19 @@ export function buildRadioBroadcast(params: {
       `**${headline}**`,
       summary,
       creditRaw,
+      ...(linkLine ? [linkLine] : []),
       `**${closing}**`,
     ].join('\n\n');
   }
 
-  return [intro, headline, summary, creditRaw, closing].join('\n\n');
+  return [
+    intro,
+    headline,
+    summary,
+    creditRaw,
+    ...(linkLine ? [linkLine] : []),
+    closing,
+  ].join('\n\n');
 }
 
 export function validateArticle(params: {

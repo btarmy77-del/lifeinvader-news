@@ -14,6 +14,7 @@ import {
   validateArticle,
 } from '../../shared/validation.js';
 import { getPublicSettings } from './settingsService.js';
+import { processAndStoreImage } from './storageService.js';
 
 interface ArticleRow {
   id: string;
@@ -33,6 +34,7 @@ interface ArticleRow {
   ai_analysis_notes: string | null;
   radio_headline: string;
   radio_summary_body: string;
+  radio_link: string;
   created_at: string;
   updated_at: string;
   published_at: string | null;
@@ -75,6 +77,7 @@ function mapRow(row: ArticleRow): Article {
     aiAnalysisNotes: row.ai_analysis_notes,
     radioHeadline: row.radio_headline,
     radioSummaryBody: row.radio_summary_body,
+    radioLink: row.radio_link || '',
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     publishedAt: row.published_at,
@@ -98,6 +101,7 @@ export async function createArticleRecord(input: {
   aiAnalysisNotes?: string | null;
   radioHeadline: string;
   radioSummaryBody: string;
+  radioLink?: string;
   createdBy: string | null;
   actorName: string;
 }): Promise<Article> {
@@ -112,9 +116,9 @@ export async function createArticleRecord(input: {
       id, article_number, headline, subject_name, category, paragraphs_json,
       reporter_name, status, image_id, image_url, thumbnail_url,
       gallery_image_urls_json, identification_warning, identification_confidence,
-      ai_analysis_notes, radio_headline, radio_summary_body,
+      ai_analysis_notes, radio_headline, radio_summary_body, radio_link,
       created_at, updated_at, published_at, created_by
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       articleNumber,
@@ -133,6 +137,7 @@ export async function createArticleRecord(input: {
       input.aiAnalysisNotes ?? null,
       input.radioHeadline.trim(),
       input.radioSummaryBody.trim(),
+      (input.radioLink || '').trim(),
       now,
       now,
       publishedAt,
@@ -221,6 +226,7 @@ export async function updateArticleRecord(
     aiAnalysisNotes: string | null;
     radioHeadline: string;
     radioSummaryBody: string;
+    radioLink: string;
   }>,
   actorName: string
 ): Promise<Article | null> {
@@ -253,6 +259,7 @@ export async function updateArticleRecord(
       ai_analysis_notes = ?,
       radio_headline = ?,
       radio_summary_body = ?,
+      radio_link = ?,
       updated_at = ?,
       published_at = ?
      WHERE id = ?`,
@@ -280,6 +287,7 @@ export async function updateArticleRecord(
         : existing.aiAnalysisNotes,
       (patch.radioHeadline ?? existing.radioHeadline).trim(),
       (patch.radioSummaryBody ?? existing.radioSummaryBody).trim(),
+      (patch.radioLink ?? existing.radioLink ?? '').trim(),
       now,
       publishedAt,
       id,
@@ -322,6 +330,7 @@ export async function duplicateArticleRecord(
     aiAnalysisNotes: existing.aiAnalysisNotes,
     radioHeadline: `${existing.radioHeadline} (Copy)`,
     radioSummaryBody: existing.radioSummaryBody,
+    radioLink: existing.radioLink,
     createdBy,
     actorName,
   });
@@ -417,4 +426,107 @@ export async function getDashboardStats(): Promise<DashboardStats> {
     avgRadioWordCount:
       articles.length > 0 ? Math.round(totalRadioWords / articles.length) : 0,
   };
+}
+
+export async function restoreArticlesBatch(
+  items: Array<Article & { imageDataUrl?: string | null }>,
+  createdBy: string | null,
+  actorName: string
+): Promise<Article[]> {
+  let maxNumber = 0;
+  let restoredCount = 0;
+
+  for (const item of items) {
+    const match = item.articleNumber?.match(/LI-(\d+)/i);
+    const num = match ? Number(match[1]) : 0;
+    if (num > maxNumber) maxNumber = num;
+
+    const existing = await db.get<{ id: string }>(
+      'SELECT id FROM articles WHERE id = ? OR article_number = ?',
+      [item.id, item.articleNumber]
+    );
+    if (existing) continue;
+
+    let imageId = item.imageId ?? null;
+    let imageUrl = item.imageUrl ?? null;
+    let thumbnailUrl = item.thumbnailUrl ?? null;
+
+    if (item.imageDataUrl && item.imageDataUrl.startsWith('data:image/')) {
+      try {
+        const commaIdx = item.imageDataUrl.indexOf(',');
+        const header = item.imageDataUrl.slice(0, commaIdx);
+        const b64 = item.imageDataUrl.slice(commaIdx + 1);
+        const mimeMatch = header.match(/data:(image\/[^;]+)/i);
+        const mimeType = mimeMatch ? mimeMatch[1] : 'image/webp';
+        const asset = await processAndStoreImage({
+          buffer: Buffer.from(b64, 'base64'),
+          originalName: `${item.articleNumber || 'restored'}.webp`,
+          mimeType,
+          createdBy,
+        });
+        imageId = asset.id;
+        imageUrl = asset.url;
+        thumbnailUrl = asset.thumbnailUrl;
+      } catch {
+        // Non-fatal: still restore article text even if image decoding fails
+      }
+    }
+
+    const articleNumber =
+      item.articleNumber || (await db.nextArticleNumber());
+
+    await db.run(
+      `INSERT INTO articles (
+        id, article_number, headline, subject_name, category, paragraphs_json,
+        reporter_name, status, image_id, image_url, thumbnail_url,
+        gallery_image_urls_json, identification_warning, identification_confidence,
+        ai_analysis_notes, radio_headline, radio_summary_body, radio_link,
+        created_at, updated_at, published_at, created_by
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        item.id || crypto.randomUUID(),
+        articleNumber,
+        (item.headline || 'Restored Article').trim(),
+        (item.subjectName || '').trim(),
+        normalizeCategory(item.category || 'General News'),
+        JSON.stringify(
+          (Array.isArray(item.paragraphs) ? item.paragraphs : []).map((p) =>
+            String(p).trim()
+          )
+        ),
+        (item.reporterName || DEFAULT_REPORTER).trim(),
+        item.status || 'draft',
+        imageId,
+        imageUrl,
+        thumbnailUrl,
+        JSON.stringify(item.galleryImageUrls || []),
+        item.identificationWarning ?? null,
+        item.identificationConfidence || 'high',
+        item.aiAnalysisNotes ?? null,
+        (item.radioHeadline || item.headline || '').trim(),
+        (item.radioSummaryBody || '').trim(),
+        (item.radioLink || '').trim(),
+        item.createdAt || new Date().toISOString(),
+        item.updatedAt || new Date().toISOString(),
+        item.publishedAt ?? null,
+        createdBy,
+      ]
+    );
+    restoredCount++;
+  }
+
+  if (maxNumber > 0) {
+    await db.syncCounterAtLeast(maxNumber);
+  }
+
+  if (restoredCount > 0) {
+    await logActivity({
+      action: 'ARTICLES_RESTORED',
+      entityType: 'article',
+      summary: `Restored ${restoredCount} previous article(s) after server restart`,
+      actorName,
+    });
+  }
+
+  return listArticles({ sort: 'newest' });
 }

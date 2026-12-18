@@ -6,6 +6,11 @@ import type {
   User,
 } from '../shared/types';
 import { api } from './lib/api';
+import {
+  clearArticleBackup,
+  readArticleBackup,
+  writeArticleBackup,
+} from './lib/articleBackup';
 import { AuthScreen } from './components/AuthScreen';
 import { MobileTopBar, Sidebar, type NavSection } from './components/Sidebar';
 import { DashboardView } from './components/DashboardView';
@@ -40,8 +45,29 @@ export function App() {
         api.articles.dashboard(),
       ]);
       setSettings(settingsRes.settings);
-      setArticles(articlesRes.articles);
-      setStats(statsRes);
+
+      let resolvedArticles = articlesRes.articles;
+      let resolvedStats = statsRes;
+
+      // Auto-restore previous articles from browser backup if ephemeral SQLite restarted empty
+      if (
+        resolvedArticles.length === 0 &&
+        settingsRes.settings.databaseBackend === 'sqlite'
+      ) {
+        const backup = await readArticleBackup();
+        if (backup.length > 0) {
+          const restored = await api.articles.restore(backup);
+          resolvedArticles = restored.articles;
+          resolvedStats = await api.articles.dashboard();
+        }
+      }
+
+      setArticles(resolvedArticles);
+      setStats(resolvedStats);
+
+      if (resolvedArticles.length > 0) {
+        void writeArticleBackup(resolvedArticles);
+      }
     } finally {
       setLoadingData(false);
     }
@@ -80,14 +106,38 @@ export function App() {
   }
 
   function handleArticleCreated(art: Article) {
-    setArticles((prev) => [art, ...prev.filter((p) => p.id !== art.id)]);
+    setArticles((prev) => {
+      const next = [art, ...prev.filter((p) => p.id !== art.id)];
+      void writeArticleBackup(next);
+      return next;
+    });
     void api.articles.dashboard().then(setStats);
   }
 
   function handleArticleUpdated(art: Article) {
-    setArticles((prev) => prev.map((p) => (p.id === art.id ? art : p)));
+    setArticles((prev) => {
+      const next = prev.map((p) => (p.id === art.id ? art : p));
+      void writeArticleBackup(next);
+      return next;
+    });
     if (activeArticle?.id === art.id) {
       setActiveArticle(art);
+    }
+    void api.articles.dashboard().then(setStats);
+  }
+
+  function handleArticleDeleted(id: string) {
+    setArticles((prev) => {
+      const next = prev.filter((p) => p.id !== id);
+      if (next.length === 0) {
+        void clearArticleBackup();
+      } else {
+        void writeArticleBackup(next);
+      }
+      return next;
+    });
+    if (activeArticle?.id === id) {
+      setActiveArticle(null);
     }
     void api.articles.dashboard().then(setStats);
   }
@@ -174,6 +224,7 @@ export function App() {
               settings={settings}
               onOpenEditor={handleOpenArticle}
               onRefresh={() => void loadWorkspaceData()}
+              onDeleted={handleArticleDeleted}
             />
           )}
 

@@ -43,6 +43,7 @@ interface EditorSnapshot {
   status: ArticleStatus;
   radioHeadline: string;
   radioSummaryBody: string;
+  radioLink: string;
 }
 
 interface ArticleEditorViewProps {
@@ -85,6 +86,7 @@ export function ArticleEditorView({
     status: article.status,
     radioHeadline: article.radioHeadline || article.headline,
     radioSummaryBody: article.radioSummaryBody,
+    radioLink: article.radioLink || '',
   });
 
   const [currentArticle, setCurrentArticle] = useState<Article>(article);
@@ -123,6 +125,7 @@ export function ArticleEditorView({
       status: article.status,
       radioHeadline: article.radioHeadline || article.headline,
       radioSummaryBody: article.radioSummaryBody,
+      radioLink: article.radioLink || '',
     });
     setUndoStack([]);
     setRedoStack([]);
@@ -258,6 +261,7 @@ export function ArticleEditorView({
         status: updated.status,
         radioHeadline: updated.radioHeadline,
         radioSummaryBody: updated.radioSummaryBody,
+        radioLink: updated.radioLink ?? form.radioLink,
       }));
       onUpdated(updated);
     } catch (err) {
@@ -323,6 +327,7 @@ export function ArticleEditorView({
         ...prev,
         radioHeadline: updated.radioHeadline,
         radioSummaryBody: updated.radioSummaryBody,
+        radioLink: updated.radioLink ?? form.radioLink,
       }));
       onUpdated(updated);
     } catch (err) {
@@ -344,6 +349,7 @@ export function ArticleEditorView({
     headline: form.radioHeadline || form.headline,
     summaryBody: form.radioSummaryBody,
     reporterName: form.reporterName,
+    radioLink: form.radioLink,
     introTemplate: settings.radioIntroTemplate,
     creditTemplate: settings.radioCreditTemplate,
     closingTemplate: settings.radioClosingTemplate,
@@ -948,6 +954,24 @@ export function ArticleEditorView({
               />
             </div>
 
+            <div>
+              <label className="text-xs font-medium text-slate-400 block mb-1.5">
+                Article Link (Optional)
+              </label>
+              <input
+                type="url"
+                value={form.radioLink}
+                onChange={(e) =>
+                  commitChange((p) => ({ ...p, radioLink: e.target.value }))
+                }
+                placeholder="https://lifeinvader.ls/articles/..."
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-sm text-sky-300 placeholder:text-slate-600 focus:outline-none focus:border-sky-500"
+              />
+              <p className="text-[11px] text-slate-500 mt-1">
+                Included in the broadcast script below without affecting the 70–100 word summary body limit.
+              </p>
+            </div>
+
             <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-300 space-y-2">
               <div>
                 <span className="text-[10px] uppercase tracking-wider text-slate-500 block">
@@ -958,6 +982,11 @@ export function ArticleEditorView({
                   form.reporterName || settings.defaultReporter
                 )}
               </div>
+              {form.radioLink.trim() && (
+                <div className="text-sky-300 break-all">
+                  🔗 {form.radioLink.trim()}
+                </div>
+              )}
               <div>{settings.radioClosingTemplate}</div>
             </div>
           </div>

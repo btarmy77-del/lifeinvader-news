@@ -11,6 +11,7 @@ import {
   getArticleById,
   getDashboardStats,
   listArticles,
+  restoreArticlesBatch,
   updateArticleRecord,
 } from '../services/articleService.js';
 import {
@@ -190,6 +191,7 @@ articlesRouter.post(
         paragraphs?: string[];
         radioHeadline?: string;
         radioSummaryBody?: string;
+        radioLink?: string;
       };
 
       let imageId: string | null = null;
@@ -235,6 +237,7 @@ articlesRouter.post(
         radioSummaryBody:
           body.radioSummaryBody?.trim() ||
           'LifeInvader reporters observed local activity at the featured Los Santos location today, with verified community updates expected as further details are confirmed.',
+        radioLink: body.radioLink?.trim() || '',
         createdBy: req.user?.sub || null,
         actorName: req.user?.name || settings.defaultReporter,
       });
@@ -281,6 +284,7 @@ articlesRouter.put('/:id', requireAuth, async (req: AuthenticatedRequest, res) =
       identificationConfidence: 'high' | 'medium' | 'low' | 'manual';
       radioHeadline: string;
       radioSummaryBody: string;
+      radioLink: string;
     }>;
 
     const nextHeadline = patch.headline ?? existing.headline;
@@ -568,6 +572,32 @@ articlesRouter.delete(
     } catch (err) {
       res.status(500).json({
         error: err instanceof Error ? err.message : 'Delete failed.',
+      });
+    }
+  }
+);
+
+articlesRouter.post(
+  '/restore',
+  requireAuth,
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const items = Array.isArray(req.body?.articles)
+        ? req.body.articles
+        : [];
+      if (items.length === 0) {
+        res.json({ articles: await listArticles({ sort: 'newest' }) });
+        return;
+      }
+      const articles = await restoreArticlesBatch(
+        items,
+        req.user?.sub || null,
+        req.user?.name || 'Reporter'
+      );
+      res.json({ articles });
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : 'Restore failed.',
       });
     }
   }

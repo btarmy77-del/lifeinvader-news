@@ -61,6 +61,7 @@ export interface Article {
   aiAnalysisNotes: string | null;
   radioHeadline: string;
   radioSummaryBody: string;
+  radioLink: string;
   createdAt: string;
   updatedAt: string;
   publishedAt: string | null;

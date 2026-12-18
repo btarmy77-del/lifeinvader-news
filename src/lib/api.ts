@@ -224,6 +224,11 @@ export const api = {
       }),
     delete: (id: string) =>
       request<{ ok: boolean }>(`/api/articles/${id}`, { method: 'DELETE' }),
+    restore: (articles: Array<Article & { imageDataUrl?: string | null }>) =>
+      request<{ articles: Article[] }>('/api/articles/restore', {
+        method: 'POST',
+        body: JSON.stringify({ articles }),
+      }),
   },
 
   settings: {

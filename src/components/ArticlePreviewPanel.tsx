@@ -67,6 +67,7 @@ export function ArticlePreviewModal({
     headline: article.radioHeadline || article.headline,
     summaryBody: article.radioSummaryBody,
     reporterName: article.reporterName,
+    radioLink: article.radioLink,
     introTemplate: settings.radioIntroTemplate,
     creditTemplate: settings.radioCreditTemplate,
     closingTemplate: settings.radioClosingTemplate,
@@ -365,6 +366,18 @@ export function ArticlePreviewModal({
                     article.reporterName || settings.defaultReporter
                   )}
                 </p>
+                {article.radioLink && article.radioLink.trim() && (
+                  <p className="text-sm break-all">
+                    <a
+                      href={article.radioLink.trim()}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-sky-300 hover:text-sky-200 underline underline-offset-2"
+                    >
+                      🔗 {article.radioLink.trim()}
+                    </a>
+                  </p>
+                )}
                 <p className="font-bold text-sky-300">
                   {settings.radioClosingTemplate}
                 </p>

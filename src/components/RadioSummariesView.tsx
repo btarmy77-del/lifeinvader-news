@@ -33,6 +33,7 @@ export function RadioSummariesView({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftHeadline, setDraftHeadline] = useState('');
   const [draftBody, setDraftBody] = useState('');
+  const [draftLink, setDraftLink] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +45,8 @@ export function RadioSummariesView({
       a.articleNumber.toLowerCase().includes(q) ||
       a.headline.toLowerCase().includes(q) ||
       a.radioHeadline.toLowerCase().includes(q) ||
-      a.radioSummaryBody.toLowerCase().includes(q)
+      a.radioSummaryBody.toLowerCase().includes(q) ||
+      a.radioLink.toLowerCase().includes(q)
     );
   });
 
@@ -52,6 +54,7 @@ export function RadioSummariesView({
     setEditingId(art.id);
     setDraftHeadline(art.radioHeadline || art.headline);
     setDraftBody(art.radioSummaryBody);
+    setDraftLink(art.radioLink || '');
     setError(null);
   }
 
@@ -62,6 +65,7 @@ export function RadioSummariesView({
       const { article: saved } = await api.articles.update(art.id, {
         radioHeadline: draftHeadline,
         radioSummaryBody: draftBody,
+        radioLink: draftLink,
       });
       onUpdated(saved);
       setEditingId(null);
@@ -96,6 +100,7 @@ export function RadioSummariesView({
       headline: art.radioHeadline || art.headline,
       summaryBody: art.radioSummaryBody,
       reporterName: art.reporterName,
+      radioLink: art.radioLink,
       introTemplate: settings.radioIntroTemplate,
       creditTemplate: settings.radioCreditTemplate,
       closingTemplate: settings.radioClosingTemplate,
@@ -164,6 +169,7 @@ export function RadioSummariesView({
               headline,
               summaryBody,
               reporterName: art.reporterName,
+              radioLink: isEditing ? draftLink : art.radioLink,
               introTemplate: settings.radioIntroTemplate,
               creditTemplate: settings.radioCreditTemplate,
               closingTemplate: settings.radioClosingTemplate,
@@ -212,6 +218,18 @@ export function RadioSummariesView({
                         onChange={(e) => setDraftBody(e.target.value)}
                         className="w-full p-3 rounded-xl bg-slate-900 border border-slate-700 text-xs leading-relaxed text-slate-100"
                       />
+                      <div>
+                        <label className="text-[11px] font-medium text-slate-400 block mb-1">
+                          Article Link (Optional)
+                        </label>
+                        <input
+                          type="url"
+                          value={draftLink}
+                          onChange={(e) => setDraftLink(e.target.value)}
+                          placeholder="https://lifeinvader.ls/articles/..."
+                          className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-sky-300 placeholder:text-slate-600 focus:outline-none focus:border-sky-500"
+                        />
+                      </div>
                     </div>
                   ) : (
                     <div className="p-4 rounded-xl bg-[#060914] border border-slate-800 text-xs leading-relaxed text-slate-200 whitespace-pre-line">
