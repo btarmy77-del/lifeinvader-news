@@ -9,7 +9,7 @@ export const DEFAULT_REPORTER = 'Mortal IceBerg';
 export const DEFAULT_MIN_CHARS = 700;
 export const DEFAULT_MAX_CHARS = 2000;
 export const DEFAULT_PARAGRAPH_COUNT = 4;
-export const DEFAULT_RADIO_MIN_WORDS = 70;
+export const DEFAULT_RADIO_MIN_WORDS = 85;
 export const DEFAULT_RADIO_MAX_WORDS = 100;
 
 export const DEFAULT_RADIO_INTRO =

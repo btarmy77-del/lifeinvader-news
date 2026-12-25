@@ -254,6 +254,18 @@ class DatabaseClient {
       }
     }
 
+    // Upgrade legacy default radioMinWords ('70') to the updated default ('85')
+    const currentRadioMin = await this.get<{ value: string }>(
+      'SELECT value FROM settings WHERE key = ?',
+      ['radioMinWords']
+    );
+    if (currentRadioMin?.value === '70') {
+      await this.run(
+        'UPDATE settings SET value = ?, updated_at = ? WHERE key = ?',
+        [String(DEFAULT_RADIO_MIN_WORDS), now, 'radioMinWords']
+      );
+    }
+
     // Seed initial newsroom admin account if no users exist yet
     const userCount = await this.get<{ count: number | string }>(
       'SELECT COUNT(*) as count FROM users'

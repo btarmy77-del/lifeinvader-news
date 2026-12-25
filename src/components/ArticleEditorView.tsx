@@ -968,7 +968,8 @@ export function ArticleEditorView({
                 className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-sm text-sky-300 placeholder:text-slate-600 focus:outline-none focus:border-sky-500"
               />
               <p className="text-[11px] text-slate-500 mt-1">
-                Included in the broadcast script below without affecting the 70–100 word summary body limit.
+                Included in the broadcast script below without affecting the{' '}
+                {settings.radioMinWords}–{settings.radioMaxWords} word summary body limit.
               </p>
             </div>
 
